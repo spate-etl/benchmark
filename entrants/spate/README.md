@@ -26,6 +26,7 @@ was in force.
 | `max_rows` | **262144** `rowbinary`, **1048576** `native` | Rows per INSERT. Above the cap the linger timer seals the batch instead, so a larger one would declare a number that never takes effect. Read the batch a run actually sealed from `ch_rows_per_insert`. |
 | `compression` | **lz4**; **zstd:3** `native-zstd`, **zstd:1** `native-zstd1` | Codec for each block inside ClickHouse's checksummed frame. `lz4` is the framework default. The sink compresses on the pipeline threads and ClickHouse decompresses on arrival. On this single-host rig a smaller body saves no transfer time, so the zstd variants measure the CPU cost on both sides. |
 | `io_threads` | **2** | Workers in the I/O runtime, which runs every shard worker and every insert write. The framework default. Swept at 2, 4, 8 and 16 under every codec, throughput is flat within the A/A control's drift, and the I/O workers use about 0.6 of a core at every value ([#104](https://github.com/spate-etl/benchmark/issues/104)). |
+| `consumers` | **1** | Kafka consumers the source runs in the process. Each is a separate member of the consumer group with its own share of the partitions and its own fetch in flight to the broker, and its partitions are drained by any pipeline thread. The framework default. |
 
 Fixed by the contract rather than chosen: `commit_interval` is **5 s**, matched to
 Flink's `AT_LEAST_ONCE` checkpoint interval so both arms pay for the same
@@ -66,9 +67,9 @@ bench run spate --reps 3
 ```
 
 One container, the full 32 CPU / 96 GiB data-plane envelope, no control plane.
-`FORMAT` selects `native` or `rowbinary`; the seven knobs above arrive as
-`THREADS`, `SHARDS`, `INFLIGHT`, `LINGER_MS`, `MAX_ROWS`, `COMPRESSION` and
-`IO_THREADS`.
+`FORMAT` selects `native` or `rowbinary`; the eight knobs above arrive as
+`THREADS`, `SHARDS`, `INFLIGHT`, `LINGER_MS`, `MAX_ROWS`, `COMPRESSION`,
+`IO_THREADS` and `CONSUMERS`.
 
 ## Versions
 

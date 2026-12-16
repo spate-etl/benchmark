@@ -241,7 +241,7 @@ pub fn explode<'buf>(batch: SensorBatch<'buf>, out: &mut Emitter<'_, RowFam>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use spate_avro::{AvroDeserializerBuilder, AvroMode, AvroSettings, SchemaSource};
+    use spate_avro::{AvroFormat, AvroFormatConfig, AvroSchemaSection};
     use spate_benchmark_harness::corpus::{encode_batch, expected, region_of};
     use spate_core::checkpoint::AckRef;
     use spate_core::deser::{Deserializer, EmitRecord};
@@ -249,22 +249,18 @@ mod tests {
 
     /// The committed schema file — the same wire contract the registry serves
     /// at run time; `raw` mode here because tests decode bare datums.
-    fn builder() -> AvroDeserializerBuilder {
+    fn format() -> AvroFormat {
         let schema_path = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../workload/schema/sensor_batch.avsc"
         );
-        let settings = AvroSettings {
-            mode: AvroMode::Raw,
-            schema: Some(SchemaSource::path(schema_path)),
-            ..AvroSettings::default()
-        };
+        let config = AvroFormatConfig::raw(AvroSchemaSection::path(schema_path));
         let rt = Box::leak(Box::new(
             tokio::runtime::Builder::new_current_thread()
                 .build()
                 .expect("runtime"),
         ));
-        AvroDeserializerBuilder::from_settings(&settings, rt.handle()).expect("builder")
+        AvroFormat::new(config, None, rt.handle()).expect("avro format")
     }
 
     /// Decode one corpus batch through the arm's actual decode path (the
@@ -278,16 +274,10 @@ mod tests {
             }
         }
         let datum = encode_batch(batch_id, send_ts_us);
-        let raw = RawPayload {
-            bytes: &datum,
-            key: None,
-            partition: PartitionId(0),
-            offset: 0,
-            timestamp_ms: 0,
-        };
+        let raw = RawPayload::new(&datum, PartitionId(0), 0, 0);
         let (ack, _rx) = AckRef::test_pair();
-        builder()
-            .build_datum::<BatchFam>()
+        format()
+            .datum_deserializer::<BatchFam>()
             .expect("datum deserializer")
             .deserialize(&raw, &ack, &mut Sink(&mut per_row))
             .expect("decode");
@@ -332,13 +322,7 @@ mod tests {
     fn surviving_rows_borrow_from_the_payload() {
         let datum = encode_batch(1, 0);
         let range = datum.as_ptr() as usize..datum.as_ptr() as usize + datum.len();
-        let raw = RawPayload {
-            bytes: &datum,
-            key: None,
-            partition: PartitionId(0),
-            offset: 0,
-            timestamp_ms: 0,
-        };
+        let raw = RawPayload::new(&datum, PartitionId(0), 0, 0);
         let (ack, _rx) = AckRef::test_pair();
         struct Probe<'a>(&'a std::ops::Range<usize>, u64);
         impl<'buf> EmitRecord<'buf, SensorBatch<'buf>> for Probe<'_> {
@@ -358,8 +342,8 @@ mod tests {
             }
         }
         let mut probe = Probe(&range, 0);
-        builder()
-            .build_datum::<BatchFam>()
+        format()
+            .datum_deserializer::<BatchFam>()
             .expect("datum deserializer")
             .deserialize(&raw, &ack, &mut probe)
             .expect("decode");
