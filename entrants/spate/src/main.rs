@@ -13,7 +13,8 @@
 //!
 //! It also does not report on itself. `metrics.exporter` is `none`: every
 //! published figure comes from the driver's cgroup sampler and from ClickHouse.
-//! `methodology/` is normative.
+//! `methodology/` is normative. A tuning box can set `METRICS_TAP=1` to read
+//! the pipeline's own series; no published run sets it.
 //!
 //! Env:
 //! - `FORMAT` (`native`) — `native` or `rowbinary`. Both are published: `native`
@@ -24,6 +25,7 @@
 //!   `MAX_ROWS`, `BUDGET_MIB`
 //! - `COMPRESSION` (`lz4`) — the sink's `compression` value: `lz4`, `zstd` or
 //!   `zstd:<level>`.
+//! - `METRICS_TAP` (`0`) — `1` on a tuning box only; see above.
 
 use spate_arm::rows;
 use spate_avro::AvroFormat;
@@ -114,7 +116,7 @@ fn pipeline_config(format: ClickHouseFormat) -> PipelineConfig {
         "pipeline: {{ name: comparison, threads: {threads}, io_threads: {io_threads} }}\n\
          checkpoint: {{ interval: 5s, max_pending_batches: 8192 }}\n\
          backpressure: {{ max_inflight_bytes: {budget_mib}MiB }}\n\
-         metrics: {{ exporter: none }}\n\
+         {metrics}\
          stores:\n  \
            broker:\n    \
              kafka: {{ brokers: {brokers:?} }}\n  \
@@ -147,6 +149,12 @@ fn pipeline_config(format: ClickHouseFormat) -> PipelineConfig {
              format: {format_key}\n    \
              compression: {compression:?}\n    \
              settings: {{ async_insert: \"0\" }}\n",
+        metrics = if metrics_tap_on() {
+            "metrics: { exporter: prometheus, per_partition_detail: true }\n\
+             admin: { listen: 127.0.0.1:9090 }\n"
+        } else {
+            "metrics: { exporter: none }\n"
+        },
         brokers = env_str("BOOTSTRAP", "spate-bench-redpanda:29092"),
         registry = env_str("REGISTRY_URL", "http://spate-bench-redpanda:8081"),
         user = env_str("CLICKHOUSE_USER", "default"),
@@ -202,6 +210,9 @@ impl Egress {
 }
 
 fn run(format: ClickHouseFormat) {
+    if metrics_tap_on() {
+        metrics_tap();
+    }
     let pipeline = Pipeline::from_config(pipeline_config(format)).expect("pipeline");
 
     let source =
@@ -257,4 +268,38 @@ fn run(format: ClickHouseFormat) {
 /// The refusal for a wire format this arm does not publish.
 fn unsupported(format: ClickHouseFormat) -> String {
     format!("unsupported wire format {format:?} (native|rowbinary)")
+}
+
+/// Tuning only: `METRICS_TAP=1` turns on the Prometheus exporter and the admin
+/// server, and prints the pipeline's own series to the arm's log. A published
+/// run leaves it unset and runs with metrics off.
+fn metrics_tap_on() -> bool {
+    env_str("METRICS_TAP", "0") == "1"
+}
+
+/// Polls the admin server's `/metrics` every five seconds and prints every
+/// `spate_*` series to stderr, so the arm's log carries them. Histogram buckets
+/// are skipped; `_sum` and `_count` remain.
+fn metrics_tap() {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(5));
+            let Ok(mut s) = std::net::TcpStream::connect("127.0.0.1:9090") else {
+                continue;
+            };
+            let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+            if s.write_all(b"GET /metrics HTTP/1.0\r\n\r\n").is_err() {
+                continue;
+            }
+            let mut body = String::new();
+            let _ = s.read_to_string(&mut body);
+            for line in body.lines() {
+                if line.starts_with("spate_") && !line.contains("_bucket{") {
+                    eprintln!("metrics {line}");
+                }
+            }
+        }
+    });
 }
