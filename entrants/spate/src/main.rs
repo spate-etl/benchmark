@@ -53,6 +53,11 @@ fn version_line() -> String {
     )
 }
 
+// Spate's tuning page tells a user to replace glibc's allocator, and names
+// mimalloc.
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn main() {
     // Answered before anything else, and without touching the broker: the driver
     // calls this against the built image before a run to resolve provenance, so

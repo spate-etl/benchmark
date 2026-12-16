@@ -60,6 +60,13 @@ The build context is the repository root: the arm is a cargo workspace member an
 needs the workspace manifest and lockfile. The framework crates come from
 crates.io.
 
+The binary is built the way Spate's
+[tuning page](https://spate.kainth.dev/docs/user-guide/deployment/tuning#build-the-binary-for-throughput)
+tells a user to build one. The `arm` profile in the workspace manifest sets fat
+LTO with one codegen unit, and `main.rs` declares mimalloc as the global
+allocator. The harness builds with the `release` profile, so its broker ceiling
+measurement does not change when the arm's build does.
+
 ## Run
 
 ```sh
