@@ -46,8 +46,8 @@ COPY workload workload
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/build/target \
-    cargo build --release --locked -p spate-arm --bin spate-arm \
-    && cp target/release/spate-arm /build/arm
+    cargo build --profile arm --locked -p spate-arm --bin spate-arm \
+    && cp target/arm/spate-arm /build/arm
 
 # Stage the one shared library the runtime base lacks.
 #

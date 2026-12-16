@@ -22,6 +22,7 @@ spate-benchmark-harness = { workspace = true }
 
 serde = { workspace = true }
 bytes = { workspace = true }
+mimalloc = { workspace = true }
 
 # The framework under test. Only the four crates this pipeline actually uses —
 # not the facade — so the arm's dependency graph is the one a user integrating

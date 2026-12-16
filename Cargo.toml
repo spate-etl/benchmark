@@ -26,6 +26,7 @@ spate-clickhouse = "0.6.0"
 
 apache-avro = "0.22"
 bytes = "1.11.1"
+mimalloc = "0.1.52"
 rdkafka = "0.39"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.145"
@@ -50,3 +51,11 @@ undocumented_unsafe_blocks = "warn"
 
 [profile.release]
 lto = "thin"
+
+# The Spate arm's image is built with this profile: the build Spate's tuning page
+# tells a user to set. The harness keeps `release`, so its ceiling measurements
+# do not move with the arm's build.
+[profile.arm]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
