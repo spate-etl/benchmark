@@ -20,28 +20,21 @@
 //!   is what a real deployment runs, `rowbinary` is the control that separates
 //!   "the framework is faster" from "we chose a faster wire format".
 //! - `BOOTSTRAP`, `REGISTRY_URL`, `CLICKHOUSE_URL`, `TOPIC`, `GROUP_ID`
-//! - `THREADS`, `IO_THREADS`, `SHARDS`, `INFLIGHT`, `LINGER_MS`, `MAX_ROWS`,
-//!   `BUDGET_MIB`
+//! - `THREADS`, `IO_THREADS`, `CONSUMERS`, `SHARDS`, `INFLIGHT`, `LINGER_MS`,
+//!   `MAX_ROWS`, `BUDGET_MIB`
 //! - `COMPRESSION` (`lz4`) — the sink's `compression` value: `lz4`, `zstd` or
 //!   `zstd:<level>`.
 
-use std::collections::BTreeMap;
-use std::time::Duration;
-
-use bytes::BytesMut;
-use serde::Serialize;
 use spate_arm::rows;
-use spate_avro::{AvroDeserializerBuilder, AvroMode, AvroSettings, RegistrySection};
+use spate_avro::AvroFormat;
 use spate_benchmark_harness::corpus;
 use spate_benchmark_harness::{env_str, env_u64};
-use spate_clickhouse::{ClickHouseEncoder, ClickHouseSink, Format, NativeEncoder};
-use spate_core::config::{ComponentConfig, PipelineConfig};
-use spate_core::deser::RecFamily;
-use spate_core::error::SinkError;
+use spate_clickhouse::{ClickHouseFormat, ClickHouseSinkBuilder};
+use spate_core::config::PipelineConfig;
 use spate_core::ops::chain;
 use spate_core::pipeline::Pipeline;
-use spate_core::record::Record;
-use spate_core::sink::{KeyHashRouter, RowEncoder};
+use spate_core::sink::KeyHashRouter;
+use spate_kafka::KafkaSource;
 
 /// The framework version and revision this binary linked, baked in by
 /// `build.rs` from `Cargo.lock`.
@@ -71,8 +64,8 @@ fn main() {
     }
 
     let format = match env_str("FORMAT", "native").as_str() {
-        "native" => Format::Native,
-        "rowbinary" => Format::RowBinary,
+        "native" => ClickHouseFormat::Native,
+        "rowbinary" => ClickHouseFormat::RowBinary,
         other => panic!("unknown FORMAT {other} (native|rowbinary)"),
     };
 
@@ -81,43 +74,95 @@ fn main() {
     run(format);
 }
 
-/// Framework sections. The connector bodies are empty here and built separately
-/// below: `PipelineConfig` owns the framework knobs, and each connector parses
-/// its own `ComponentConfig`.
-fn pipeline_config(threads: u64, io_threads: u64, budget_mib: u64) -> PipelineConfig {
-    PipelineConfig::from_str(&format!(
+/// The whole pipeline as one configuration, in the shape a user's YAML file
+/// takes: one store per external system, and a section per component that
+/// names its store.
+fn pipeline_config(format: ClickHouseFormat) -> PipelineConfig {
+    let threads = env_u64("THREADS", 2);
+    let io_threads = env_u64("IO_THREADS", 2);
+    let consumers = env_u64("CONSUMERS", 1);
+    let egress = Egress::from_env();
+    // `BUDGET_MIB=0` (the default) derives the budget from the egress shape; an
+    // explicit value overrides it, for deliberately probing budget-bound
+    // behaviour.
+    let budget_mib = match env_u64("BUDGET_MIB", 0) {
+        0 => egress.budget_mib(),
+        explicit => explicit,
+    };
+    println!("egress={egress:?} budget={budget_mib}MiB consumers={consumers}");
+
+    let format_key = match format {
+        ClickHouseFormat::Native => "native",
+        ClickHouseFormat::RowBinary => "rowbinary",
+        other => panic!("{}", unsupported(other)),
+    };
+    // Several shards pointing at the same server is how a single-node target
+    // gets concurrent inserts: each shard is an independent worker with its own
+    // in-flight permits, so `shards x inflight` is the real egress concurrency.
+    let url = env_str("CLICKHOUSE_URL", "http://spate-bench-clickhouse:8123");
+    let replicas = (0..egress.shards)
+        .map(|_| format!("        - replicas: [{url:?}]\n"))
+        .collect::<String>();
+    let Egress {
+        inflight,
+        linger_ms,
+        max_rows,
+        ..
+    } = egress;
+
+    let yaml = format!(
         "pipeline: {{ name: comparison, threads: {threads}, io_threads: {io_threads} }}\n\
          checkpoint: {{ interval: 5s, max_pending_batches: 8192 }}\n\
          backpressure: {{ max_inflight_bytes: {budget_mib}MiB }}\n\
          metrics: {{ exporter: none }}\n\
-         source: {{ kafka: {{}} }}\n\
-         sink: {{ clickhouse: {{}} }}\n"
-    ))
-    .expect("pipeline config")
-}
-
-fn kafka_source() -> spate_kafka::KafkaSource {
-    let mut cfg = spate_kafka::KafkaSourceConfig::new(
-        env_str("BOOTSTRAP", "spate-bench-redpanda:29092"),
-        env_str("TOPIC", "comparison-sensor-batches"),
-        env_str("GROUP_ID", "comparison-spate"),
-    );
-    // Matched to Flink's checkpoint interval so the arms pay for the same
-    // at-least-once guarantee at the same cadence.
-    cfg.commit_interval = Duration::from_secs(5);
-    cfg.startup_timeout = Duration::from_secs(60);
-    cfg.statistics_interval = Duration::from_secs(5);
-    cfg.rdkafka = BTreeMap::from([(
+         stores:\n  \
+           broker:\n    \
+             kafka: {{ brokers: {brokers:?} }}\n  \
+           registry:\n    \
+             schema_registry: {{ url: {registry:?} }}\n  \
+           warehouse:\n    \
+             clickhouse:\n      \
+               username: {user:?}\n      \
+               password: {password:?}\n      \
+               shards:\n{replicas}\
+         source:\n  \
+           store: broker\n  \
+           kafka:\n    \
+             topic: {topic:?}\n    \
+             group_id: {group:?}\n    \
+             consumers: {consumers}\n    \
+             commit_interval: 5s\n    \
+             startup_timeout: 60s\n    \
+             statistics_interval: 5s\n    \
+             rdkafka: {{ auto.offset.reset: {offset_reset:?} }}\n\
+         deserializer:\n  \
+           store: registry\n  \
+           avro: {{ mode: confluent }}\n\
+         sink:\n  \
+           store: warehouse\n  \
+           batch: {{ linger: {linger_ms}ms, max_rows: {max_rows} }}\n  \
+           inflight: {{ max_per_shard: {inflight} }}\n  \
+           clickhouse:\n    \
+             table: {table}\n    \
+             format: {format_key}\n    \
+             compression: {compression:?}\n    \
+             settings: {{ async_insert: \"0\" }}\n",
+        brokers = env_str("BOOTSTRAP", "spate-bench-redpanda:29092"),
+        registry = env_str("REGISTRY_URL", "http://spate-bench-redpanda:8081"),
+        user = env_str("CLICKHOUSE_USER", "default"),
+        password = env_str("CLICKHOUSE_PASSWORD", "bench"),
+        topic = env_str("TOPIC", "comparison-sensor-batches"),
+        group = env_str("GROUP_ID", "comparison-spate"),
         // `earliest` replays a prefilled corpus from the beginning (drain
         // mode). `latest` starts at the tail, which sustained mode requires:
         // with a backlog present the consumer runs flat out draining it, so
         // the measured throughput would be catch-up speed rather than the
-        // rate we offered — and would read as *higher* than the offered rate,
-        // which is how the mistake announces itself.
-        "auto.offset.reset".to_owned(),
-        env_str("OFFSET_RESET", "earliest"),
-    )]);
-    spate_kafka::KafkaSource::new(cfg)
+        // rate we offered, and would read as higher than the offered rate.
+        offset_reset = env_str("OFFSET_RESET", "earliest"),
+        table = corpus::TABLE,
+        compression = env_str("COMPRESSION", "lz4"),
+    );
+    PipelineConfig::from_str(&yaml).expect("pipeline config")
 }
 
 /// The egress shape the driver's sweep varies.
@@ -156,184 +201,60 @@ impl Egress {
     }
 }
 
-/// The sink section. The insert columns come from [`rows::Row`]'s field order,
-/// which `with_row` checks against the live table.
-fn sink_section(format: Format) -> ComponentConfig {
-    let url = env_str("CLICKHOUSE_URL", "http://spate-bench-clickhouse:8123");
-    let format_key = match format {
-        Format::Native => "native",
-        Format::RowBinary => "rowbinary",
-        other => panic!("{}", unsupported(other)),
-    };
-    // Egress shape is driver-controlled, not hardcoded. These are the knobs the
-    // sweep varies to find out what the arm is actually bound by; if they were
-    // fixed here the sweep would vary nothing and quietly report that no
-    // configuration made a difference.
-    //
-    // Several shards pointing at the same server is how a single-node target
-    // gets concurrent inserts: each shard is an independent worker with its own
-    // in-flight permits, so `shards x inflight` is the real egress concurrency.
-    let Egress {
-        shards,
-        inflight,
-        linger_ms,
-        max_rows,
-    } = Egress::from_env();
-    let replicas = (0..shards)
-        .map(|_| format!("    - replicas: [{url:?}]\n"))
-        .collect::<String>();
-    let yaml = format!(
-        "clickhouse:\n  table: {}\n  \
-         user: {}\n  password: {:?}\n  format: {format_key}\n  \
-         compression: {compression:?}\n  \
-         settings: {{ async_insert: \"0\" }}\n  \
-         shards:\n{replicas}  \
-         inflight: {{ max_per_shard: {inflight} }}\n  \
-         batch: {{ linger: {linger_ms}ms, max_rows: {max_rows} }}\n",
-        corpus::TABLE,
-        env_str("CLICKHOUSE_USER", "default"),
-        env_str("CLICKHOUSE_PASSWORD", "bench"),
-        compression = env_str("COMPRESSION", "lz4"),
-    );
-    serde_yaml::from_str(&yaml).expect("sink section")
-}
+fn run(format: ClickHouseFormat) {
+    let pipeline = Pipeline::from_config(pipeline_config(format)).expect("pipeline");
 
-fn run(format: Format) {
-    let threads = env_u64("THREADS", 2);
-    let io_threads = env_u64("IO_THREADS", 2);
-    // `BUDGET_MIB=0` (the default) derives the budget from the egress shape; an
-    // explicit value overrides it, for deliberately probing budget-bound
-    // behaviour.
-    let budget_mib = match env_u64("BUDGET_MIB", 0) {
-        0 => Egress::from_env().budget_mib(),
-        explicit => explicit,
-    };
-    println!("egress={:?} budget={budget_mib}MiB", Egress::from_env());
-
-    let pipeline =
-        Pipeline::from_config(pipeline_config(threads, io_threads, budget_mib)).expect("pipeline");
-
-    let avro = AvroDeserializerBuilder::from_settings(
-        &AvroSettings {
-            mode: AvroMode::Confluent,
-            registry: Some(RegistrySection::new(env_str(
-                "REGISTRY_URL",
-                "http://spate-bench-redpanda:8081",
-            ))),
-            ..AvroSettings::default()
-        },
+    let source =
+        KafkaSource::from_component_config(&pipeline.config().source).expect("kafka source");
+    let d = AvroFormat::from_component_config(
+        pipeline
+            .config()
+            .deserializer_config()
+            .expect("deserializer section"),
         &pipeline.io_handle(),
     )
-    .expect("avro builder");
+    .expect("avro format")
+    .datum_deserializer::<rows::BatchFam>()
+    .expect("datum deserializer");
 
+    // `connect` reads the table's columns from the server and checks them
+    // against `rows::Row`'s field order. The encoder it hands out writes the
+    // sink's configured `format`.
     let sink = pipeline
         .block_on(
-            spate_clickhouse::from_component_config(&sink_section(format))
-                .expect("ch sink config")
-                .with_row::<rows::RowFam>(),
+            ClickHouseSinkBuilder::from_component_config(
+                pipeline
+                    .config()
+                    .sink_config("default")
+                    .expect("sink section"),
+            )
+            .expect("ch sink config")
+            .connect::<rows::RowFam>(),
         )
         .expect("ch sink");
+    let enc = sink.encoder::<rows::RowFam>();
 
-    let d = avro
-        .build_datum::<rows::BatchFam>()
-        .expect("datum deserializer");
-    let enc = encoder(format, &sink);
     let report = pipeline
         .sink(sink)
         .expect("sink")
         .chains(move |ctx| {
             let (d, enc) = (d.clone(), enc.clone());
             let chunk = ctx.chunk();
-            chain::<rows::BatchFam, _>(d)
-                .with_metrics(ctx.pipeline, "main")
+            chain::<rows::BatchFam, _>(d, &ctx.pipeline, "main")
                 // A borrowing record family needs a `fn` item here, not a
                 // closure. `rows::explode` carries the `Flow`-discard rules.
                 .flat_map::<rows::RowFam, _>(rows::explode)
                 .sink(enc, KeyHashRouter, chunk, ctx.queues, ctx.budget)
                 .build()
         })
-        .run(kafka_source());
+        .run(source);
 
     let report = report.expect("pipeline run");
     report.log();
     std::process::exit(report.exit_code());
 }
 
-/// Build the encoder for the selected wire format, over the column types the
-/// sink fetched from the server.
-fn encoder<F: RecFamily>(format: Format, sink: &ClickHouseSink) -> EitherEncoder<F> {
-    match format {
-        Format::Native => EitherEncoder::Native(NativeEncoder::new(
-            sink.native_schema().expect("native schema"),
-        )),
-        Format::RowBinary => {
-            EitherEncoder::RowBinary(ClickHouseEncoder::with_schema(sink.schema()))
-        }
-        other => panic!("{}", unsupported(other)),
-    }
-}
-
 /// The refusal for a wire format this arm does not publish.
-fn unsupported(format: Format) -> String {
+fn unsupported(format: ClickHouseFormat) -> String {
     format!("unsupported wire format {format:?} (native|rowbinary)")
-}
-
-/// One encoder type covering both wire formats.
-///
-/// The terminal sink stage takes a single concrete encoder type, so the `FORMAT`
-/// choice has to collapse into one type rather than branching the whole chain.
-/// The per-record cost is a single perfectly-predicted branch; the alternative
-/// was two near-identical chain blocks, one per wire format.
-enum EitherEncoder<F: RecFamily> {
-    Native(NativeEncoder<F>),
-    RowBinary(ClickHouseEncoder<F>),
-}
-
-// Hand-written rather than derived: `#[derive(Clone)]` would demand `F: Clone`,
-// but `F` is a family marker type that is never instantiated. Both wrapped
-// encoders take the same approach for the same reason.
-impl<F: RecFamily> Clone for EitherEncoder<F> {
-    fn clone(&self) -> Self {
-        match self {
-            Self::Native(e) => Self::Native(e.clone()),
-            Self::RowBinary(e) => Self::RowBinary(e.clone()),
-        }
-    }
-}
-
-impl<F> RowEncoder<F> for EitherEncoder<F>
-where
-    F: RecFamily,
-    for<'b> F::Rec<'b>: Serialize,
-{
-    fn encode<'buf>(
-        &mut self,
-        rec: &Record<F::Rec<'buf>>,
-        buf: &mut BytesMut,
-    ) -> Result<(), SinkError> {
-        match self {
-            Self::Native(e) => e.encode(rec, buf),
-            Self::RowBinary(e) => e.encode(rec, buf),
-        }
-    }
-
-    // Both must delegate: Native buffers a whole columnar block before any bytes
-    // exist, and the terminal stage adds this to the shard buffer length when
-    // deciding whether to seal a chunk. Returning the default 0 here would let a
-    // Native block grow past the chunk's target size.
-    fn buffered_bytes(&self) -> usize {
-        match self {
-            Self::Native(e) => e.buffered_bytes(),
-            Self::RowBinary(e) => e.buffered_bytes(),
-        }
-    }
-
-    // Likewise: Native's buffered rows only become a frame here, so a missing
-    // delegation would silently drop the tail of every chunk.
-    fn finish_chunk(&mut self, buf: &mut BytesMut) -> Result<(), SinkError> {
-        match self {
-            Self::Native(e) => e.finish_chunk(buf),
-            Self::RowBinary(e) => e.finish_chunk(buf),
-        }
-    }
 }

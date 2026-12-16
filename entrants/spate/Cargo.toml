@@ -21,7 +21,6 @@ repository.workspace = true
 spate-benchmark-harness = { workspace = true }
 
 serde = { workspace = true }
-serde_yaml = { workspace = true }
 bytes = { workspace = true }
 
 # The framework under test. Only the four crates this pipeline actually uses —
