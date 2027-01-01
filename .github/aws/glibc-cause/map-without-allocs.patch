@@ -1,0 +1,78 @@
+diff --git a/crates/spate-clickhouse/src/native/lowcard.rs b/crates/spate-clickhouse/src/native/lowcard.rs
+index b6dda81f0..c903aba91 100644
+--- a/crates/spate-clickhouse/src/native/lowcard.rs
++++ b/crates/spate-clickhouse/src/native/lowcard.rs
+@@ -36,10 +36,48 @@ use spate_core::hash::QualityMap;
+ //      of the `LowCard`, so a crafted block costs at most a bounded per-block
+ //      probe count.
+ 
++/// Diagnostic only: a key of up to 62 bytes held in the map's own table. A longer
++/// value panics, so a run that would allocate cannot pass as one that did not.
++struct InlineKey {
++    len: u8,
++    buf: [u8; 62],
++}
++
++impl InlineKey {
++    fn new(value: &[u8]) -> Self {
++        let mut buf = [0; 62];
++        buf[..value.len()].copy_from_slice(value);
++        InlineKey {
++            len: value.len() as u8,
++            buf,
++        }
++    }
++}
++
++impl std::borrow::Borrow<[u8]> for InlineKey {
++    fn borrow(&self) -> &[u8] {
++        &self.buf[..usize::from(self.len)]
++    }
++}
++
++impl std::hash::Hash for InlineKey {
++    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
++        std::borrow::Borrow::<[u8]>::borrow(self).hash(state);
++    }
++}
++
++impl PartialEq for InlineKey {
++    fn eq(&self, other: &Self) -> bool {
++        std::borrow::Borrow::<[u8]>::borrow(self) == std::borrow::Borrow::<[u8]>::borrow(other)
++    }
++}
++
++impl Eq for InlineKey {}
++
+ pub(crate) struct LowCard {
+     nullable: bool,
+     /// Dictionary-entry raw bytes → assigned index.
+-    map: QualityMap<Vec<u8>, u32>,
++    map: QualityMap<InlineKey, u32>,
+     /// Accumulated dictionary entries, each `[VarUInt len][bytes]`.
+     dict: BytesMut,
+     /// At most 2^32, the most entries a `u32` key indexes.
+@@ -79,12 +117,12 @@ impl LowCard {
+             put_string(&mut self.dict, b"");
+             put_string(&mut self.dict, b"");
+             self.dict_count = 2;
+-            self.map.insert(Vec::new(), 1);
++            self.map.insert(InlineKey::new(b""), 1);
+         } else {
+             // [0] = default (""); real values start at 1.
+             put_string(&mut self.dict, b"");
+             self.dict_count = 1;
+-            self.map.insert(Vec::new(), 0);
++            self.map.insert(InlineKey::new(b""), 0);
+         }
+     }
+ 
+@@ -101,7 +139,7 @@ impl LowCard {
+                     .map_err(|_| NativeError::LowCardinalityDictionaryFull)?;
+                 put_string(&mut self.dict, value);
+                 self.dict_count += 1;
+-                self.map.insert(value.to_vec(), idx);
++                self.map.insert(InlineKey::new(value), idx);
+                 idx
+             }
+         };
