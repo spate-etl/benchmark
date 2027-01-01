@@ -1,0 +1,47 @@
+diff --git a/crates/spate-avro/src/de.rs b/crates/spate-avro/src/de.rs
+index 9d8e42b67..63a9f3f9e 100644
+--- a/crates/spate-avro/src/de.rs
++++ b/crates/spate-avro/src/de.rs
+@@ -1381,16 +1381,19 @@ impl<'a, 'de> BlockSeqAccess<'a, 'de> {
+         names: &'a Names,
+         enclosing: Option<&'a str>,
+         depth: u16,
+-    ) -> Self {
+-        BlockSeqAccess {
++    ) -> Result<Self, DatumError> {
++        let mut done = false;
++        let mut remaining = 0;
++        Self::refill(cur, &mut done, &mut remaining)?;
++        Ok(BlockSeqAccess {
+             cur,
+             item,
+             names,
+             enclosing,
+             depth,
+-            remaining: 0,
+-            done: false,
+-        }
++            remaining,
++            done,
++        })
+     }
+ 
+     /// An exhausted sequence: the union-null-into-seq case.
+@@ -1697,7 +1700,7 @@ impl<'de> de::Deserializer<'de> for DatumDeserializer<'_, 'de> {
+                     self.names,
+                     enclosing,
+                     depth,
+-                ))
++                )?)
+             }
+             Schema::Map(m) => {
+                 let depth = self.deeper()?;
+@@ -1884,7 +1887,7 @@ impl<'de> de::Deserializer<'de> for DatumDeserializer<'_, 'de> {
+                     self.names,
+                     enclosing,
+                     depth,
+-                ))
++                )?)
+             }
+             Schema::Union(u) => {
+                 let (_, branch) = Self::union_branch(self.cur, u)?;

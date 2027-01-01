@@ -10,7 +10,18 @@ here=$(cd "$(dirname "$0")" && pwd)
 wt=$1 tag=$2 rev=$3 patch=${4:-}
 : "${SPATE_GIT:?}"
 cd "$wt"
-git checkout -q -- Cargo.toml Cargo.lock entrants/spate/build.rs
+git checkout -q -- Cargo.toml Cargo.lock entrants/spate/build.rs entrants/spate/Cargo.toml entrants/spate/src
+# EVENT_PAD adds that many unread u64s to the decoded event, which moves the
+# event Vec's allocations to other size classes.
+python3 - "${EVENT_PAD:-0}" <<'PY'
+import sys
+n, p = int(sys.argv[1]), "entrants/spate/src/rows.rs"
+if n:
+    s = open(p).read()
+    old = "    pub tags: Vec<&'a str>,\n}\n\n/// The borrowed [`SensorBatch`]"
+    assert s.count(old) == 1
+    open(p, "w").write(s.replace(old, old.replace("\n}\n", f"\n    /// Padding.\n    #[serde(skip)]\n    pub pad: [u64; {n}],\n}}\n", 1)))
+PY
 rm -rf workload/spate-src-*
 # Under workload/, which the arm's Dockerfile copies and cargo does not treat as
 # part of a workspace member.
@@ -30,6 +41,10 @@ s, n = re.subn(r"(?m)^\[workspace\]$", f'[workspace]\nexclude = ["{src}"]', s)
 assert n == 1, n
 open("Cargo.toml", "w").write(s)
 PY
+# ARM_OWNED decodes into owned records: avro, or json for a JSON pipeline.
+if [ -n "${ARM_OWNED:-}" ]; then python3 "$here/glibc-cause/owned-arm.py" "$src" "$ARM_OWNED"; fi
+# ARM_ALLOC names another global allocator: jemalloc, mimalloc01 or mimalloc3.
+if [ -n "${ARM_ALLOC:-}" ]; then python3 "$here/glibc-cause/alloc-arm.py" "$ARM_ALLOC"; fi
 # build.rs reads spate-core from the lock and needs a `source`, which a path
 # dependency has none of.
 python3 - <<'PY'
@@ -53,6 +68,6 @@ c=$(docker create "spate-bench-spate:$tag")
 docker cp "$c:/usr/local/bin/spate-arm" "/tmp/arm-$tag.bin" >/dev/null
 docker rm "$c" >/dev/null
 # The binary names the source it was built from. A leg that names another stops.
-links=$(grep -a -o -E 'spate-src-[a-z-]+/crates' "/tmp/arm-$tag.bin" | sort -u | tr '\n' ' ')
+links=$(grep -a -o -E 'spate-src-[a-z0-9-]+/crates' "/tmp/arm-$tag.bin" | sort -u | tr '\n' ' ')
 echo "image $tag links $links"
 [ "$links" = "spate-src-$tag/crates " ]
