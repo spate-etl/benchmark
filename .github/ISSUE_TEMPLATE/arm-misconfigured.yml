@@ -24,7 +24,6 @@ body:
         - flink
         - clickhouse-kafka-engine
         - kafka-connect
-        - redpanda-connect
         - vector
         - other / not listed yet
     validations:

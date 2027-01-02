@@ -91,8 +91,7 @@ else
     # measures nothing — skip it.
     toml="entrants/$e/entrant.toml"
     [ -f "$toml" ] || continue
-    # Only runnable entrants: a planned entrant's descriptor edits move
-    # nothing measurable yet.
+    # Only active entrants: a historical one is no longer re-run.
     status=$(sed -n 's/^status *= *"\(.*\)"/\1/p' "$toml" | head -1)
     if [ "$status" = active ]; then
       selectors="$selectors $e"

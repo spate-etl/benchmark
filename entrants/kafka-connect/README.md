@@ -222,8 +222,7 @@ fails the build if either filename pattern drifts. Joined with `-` rather than
 
 ## Licence analysis
 
-Everything in the container is Apache-2.0, which is what closed the
-`[planned].licence_gate` this arm used to carry:
+Everything in the container is Apache-2.0:
 
 - `apache/kafka:4.3.1` is the ASF's own image — **not** a Confluent Platform
   image, which is what the Confluent Community Licence covers.

@@ -140,10 +140,6 @@ pub struct Arm<'a> {
 
 /// Expands selectors against the loaded entrants.
 ///
-/// Only runnable entrants are considered: a `planned` entry has no build and no
-/// variants, and `*` silently including one would fail at `docker build` with a
-/// confusing error rather than at selection with a clear one.
-///
 /// # Errors
 ///
 /// If a selector names an entrant or variant that does not exist, or matches
@@ -168,7 +164,7 @@ pub fn expand<'a>(entrants: &'a [Entrant], selectors: &[Selector]) -> Result<Vec
 
         let mut hits = 0usize;
         for e in entrants {
-            if !e.spec.entrant.status.is_runnable() || !sel.matches_entrant(e.id()) {
+            if !sel.matches_entrant(e.id()) {
                 continue;
             }
             for v in &e.spec.variants {

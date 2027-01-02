@@ -22,7 +22,7 @@ use spate_benchmark_harness::ceiling::{self, PassOptions};
 use spate_benchmark_harness::corpus;
 use spate_benchmark_harness::docker;
 use spate_benchmark_harness::driver::{self, Mode, RunOptions, SUSTAINED_WINDOW_S};
-use spate_benchmark_harness::entrant::{self, Entrant, Status};
+use spate_benchmark_harness::entrant::{self, Entrant};
 use spate_benchmark_harness::environment::Environment;
 use spate_benchmark_harness::frames;
 use spate_benchmark_harness::infra;
@@ -792,24 +792,19 @@ fn cmd_list(root: &Path, args: &[String]) -> Result<(), String> {
             e.spec.entrant.name
         );
 
-        if e.spec.entrant.status != Status::Planned {
-            for v in &e.spec.variants {
-                let last = records
-                    .iter()
-                    .filter(|r| r.sut.entrant == *e.id() && r.sut.variant_id == v.id)
-                    .map(|r| r.run.ts_ms)
-                    .max();
-                let when = last.map_or_else(
-                    || "never measured".to_owned(),
-                    |ts| format!("last {}", iso_day(ts)),
-                );
-                let approach = format!("{:?}", v.approach).to_lowercase();
-                let default = if v.default { " (default)" } else { "" };
-                println!("    {:<28} {approach:<10} {when}{default}", v.id);
-            }
-        } else if let Some(p) = &e.spec.planned {
-            let first = p.blockers.trim().lines().next().unwrap_or("");
-            println!("    blocked: {first}");
+        for v in &e.spec.variants {
+            let last = records
+                .iter()
+                .filter(|r| r.sut.entrant == *e.id() && r.sut.variant_id == v.id)
+                .map(|r| r.run.ts_ms)
+                .max();
+            let when = last.map_or_else(
+                || "never measured".to_owned(),
+                |ts| format!("last {}", iso_day(ts)),
+            );
+            let approach = format!("{:?}", v.approach).to_lowercase();
+            let default = if v.default { " (default)" } else { "" };
+            println!("    {:<28} {approach:<10} {when}{default}", v.id);
         }
     }
     Ok(())
@@ -888,10 +883,7 @@ fn cmd_stale(root: &Path) -> Result<(), String> {
     let (records, _) = results::load_all(&root.join("results")).unwrap_or_default();
 
     let mut any = false;
-    for e in entrants
-        .iter()
-        .filter(|e| e.spec.entrant.status.is_runnable())
-    {
+    for e in &entrants {
         for v in &e.spec.variants {
             let mine: Vec<_> = records
                 .iter()

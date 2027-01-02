@@ -74,9 +74,8 @@ RUN wget -q -O /release.zip \
 # Stage 3 — the runtime image.
 #
 # apache/kafka:4.3.1 is the ASF's own image (Temurin 21 JRE base, /opt/kafka,
-# runs as appuser) — every artefact in the final image is Apache-2.0, which is
-# what closed the former [planned].licence_gate. NOT a Confluent Platform
-# image: those are under the Confluent Community Licence.
+# runs as appuser) — every artefact in the final image is Apache-2.0. NOT a
+# Confluent Platform image: those are under the Confluent Community Licence.
 # ---------------------------------------------------------------------------
 FROM apache/kafka:4.3.1
 

@@ -63,9 +63,8 @@ the workload, for the reason given above.
 
 ## Some systems are not here yet
 
-Redpanda Connect and Apache Iggy have a descriptor and no published result.
-[The roadmap](./roadmap.md) gives the reason for each. Other systems can run this
-pipeline too, and the comparison says nothing about them.
+Other systems can run this pipeline too, and the comparison says nothing about
+them. [The roadmap](./roadmap.md) lists the systems measured so far.
 
 ## All benchmarks are liars
 
