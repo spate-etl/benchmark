@@ -11,8 +11,9 @@ docs     = "https://clickhouse.com/docs/integrations/kafka/clickhouse-kafka-conn
 # Apache-2.0 at the POM level (verified against
 # packages.confluent.io/maven/io/confluent/kafka-connect-avro-converter/8.3.0).
 # The Confluent Community Licence covers the Schema Registry *server* and the
-# Confluent Platform *images* — neither is present in this arm. The converter's non-Central origin is still
-# declared under [[deviations]] rather than smoothed over.
+# Confluent Platform *images* — neither is present in this arm.
+# The converter comes from Confluent's Maven repository. README.md, "Licence
+# analysis", has the detail.
 licence  = "Apache-2.0"
 vendor   = "clickhouse"
 kind     = "connector-runtime"
@@ -153,54 +154,14 @@ knobs    = { tasks = 32, buffer_count = 200, poll_records = 200, buffer_flush_ms
 reports  = { wire_format = "rowbinary" }
 
 [[deviations]]
-what = """
-Kafka Connect has no fan-out operator — one Kafka record cannot become ~100 rows
-inside the runtime — so the connector lands the nested batch (Null-engine
-landing table, per-entrant DDL) and a ClickHouse materialized view performs the
-flatten, both filters and both derived columns; the transform's CPU therefore
-runs inside the shared ClickHouse where the cgroup sampler cannot see it.
-"""
-why = """
-This arm's efficiency comparison leans on ClickHouse's own ProfileEvents
-(system.query_log), whose MV cost rides on the parent insert and excludes
-background merges; the arm's client-side CPU and the other arms' are not the
-same work, and the page must say so. For the same reason the harness refuses
-to gate this arm's headroom against the direct-insert ingest ceiling — the
-ceiling was measured without the MV's per-row work — so its records carry
-headroom-unproven on the ClickHouse axis rather than a share against a figure
-that does not describe them.
-"""
+title   = "ClickHouse does the transform"
+what    = "Kafka Connect cannot change one message into many rows, so ClickHouse does this work. The CPU figure for Kafka Connect does not include it."
 affects = ["cpu", "server-side-cpu"]
 
 [[deviations]]
-what = """
-An unbundled Avro converter — Apache Kafka's Connect runtime ships none, so this
-arm adds io.confluent:kafka-connect-avro-converter 8.3.0 and its dependency
-closure, distributed from Confluent's Maven repository rather than Maven
-Central.
-"""
-why = """
-Apache-2.0 at the artifact level (POM-verified). Apicurio's Apache-2.0
-converter was evaluated and rejected: its documented Confluent compatibility
-is server-side (adr/0001 scopes it to Apicurio *serving* the Confluent API),
-and its own serdes are documented only against Apicurio's registry API — no
-supported client-side path to Redpanda's Confluent-API registry, and no other
-Apache-2.0 converter on Maven Central speaks that API at all.
-"""
+title   = "An added Avro converter"
+what    = "Kafka Connect does not include an Avro converter. This setup adds the Confluent converter, which has the Apache-2.0 license."
 affects = ["decode-path", "licensing"]
-
-[[deviations]]
-what = """
-clickhouse-kafka-connect derives insert_deduplication_token =
-topic-partition-minOffset-maxOffset on every schema-path insert, even with
-exactlyOnce=false.
-"""
-why = """
-Inert here — the landing table is ENGINE = Null (no parts, no dedup window) —
-but it is the same mechanism ddl.sql discloses for the Spate arm, so it is
-declared rather than discovered.
-"""
-affects = ["dedup"]
 
 [[explanations]]
 about   = "rows_per_s_per_core"

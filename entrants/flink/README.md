@@ -145,8 +145,7 @@ bench run flink --reps 3
 By hand, which is what a reviewer runs to look inside the container. Flink splits
 across two containers: the TaskManager gets the full 32 CPU / 96 GiB data-plane
 envelope, and the JobManager's 1 CPU / 2 GiB is allocated **on top** as control
-plane, with its measured consumption published beside the arm's total rather than
-pre-charged against it.
+plane. The arm's CPU and memory totals include what the JobManager used.
 
 ```sh
 # Shared checkpoint storage. Both halves mount it, so recovery is real rather
@@ -221,7 +220,7 @@ pom does.
 ## Additional correctness and API disclosures
 
 - Typed mode cannot select Native output. It forces `RowBinaryWithNamesAndTypes`; compare it with Spate's RowBinary control when isolating wire-format effects (rule 5).
-- This arm does not supply `insert_deduplication_token`. With the shared `non_replicated_deduplication_window = 1000`, ClickHouse hashes its blocks; Spate supplies a token. Duplicate counts and server cost remain visible.
+- This arm does not supply `insert_deduplication_token`. With the shared `non_replicated_deduplication_window = 1000`, ClickHouse hashes its blocks. The Spate and Kafka Connect arms supply a token. Duplicate counts and server cost remain visible.
 - `Rows.asciiUpper` implements the workload's ASCII-only rule. Java's `toUpperCase(Locale.ROOT)` also folds non-ASCII text such as `ß`, so it cannot express that transform faithfully. This is application semantics, not a replacement framework decoder.
 - Generic Avro strings arrive as `Utf8`; the flatten converts them to `String`. Tests now feed both generic and generated specific records through the actual flatten, converter and connector checkpoint round trip.
 

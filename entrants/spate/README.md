@@ -81,14 +81,15 @@ the recorded toolchain wrong.
 
 ## Differences worth knowing
 
-- **This arm sends `insert_deduplication_token` and no other arm does.**
+- **This arm sends `insert_deduplication_token`.** The Kafka Connect arm also
+  sends one. The other arms do not.
   `spate-clickhouse`'s writer sets it, so the behaviour arrives with the framework
   under test rather than from anything in this directory — which is why it is easy
   to miss and why it is written down here. The target sets
   `non_replicated_deduplication_window = 1000` identically for every arm, so
-  ClickHouse skips hashing this arm's blocks and hashes everybody else's. That is
+  ClickHouse hashes only the blocks that have no token. That is
   real server-side work avoided by the arm the benchmark's author wrote. Any
-  framework could send tokens and none of the others currently does; the cost it
+  framework could send tokens. The cost it
   avoids belongs in the published server-side figure rather than in a footnote.
 - **The workload suits us.** Kafka → Avro → ClickHouse is the pipeline this
   framework was built for, and the benchmark was written by its author. A workload

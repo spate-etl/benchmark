@@ -6,8 +6,7 @@ whether a number describes the system or the rig.
 
 **32 CPUs and 96 GiB of _data plane_ per system.** A system's control plane — a
 Flink JobManager, a Connect worker's coordinator — is allocated **on top** of that
-budget, and its **measured** consumption is published alongside the arm's total
-rather than pre-charged against it.
+budget. The arm's CPU and memory totals include what the control plane used.
 
 The envelope is a **fairness constraint between arms, not a share of the host**,
 and it is sized from the host and the partition count — never from any arm's

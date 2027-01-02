@@ -98,21 +98,11 @@ declared batch_events is not the quantity actually in force and the record would
 misdescribe the arm. Raise buffer_events with batch_events.
 """
 
-# Rule 4. Machine-readable, so the site renders these from the same source the
-# driver reads and prose cannot drift from behaviour.
+# Rule 4. The site shows these notes. README.md has the other differences.
 
 [[deviations]]
-what = """
-Static inline Avro schema with `strip_schema_id_prefix`; the Schema Registry is
-never contacted. The 5-byte Confluent frame is stripped without validating the
-schema id, no registry lookup is ever paid, and the arm cannot detect a
-writer-schema change mid-run.
-"""
-why = """
-Vector has no Schema Registry integration. The baked schema is manufactured at
-image build from the committed workload/schema/sensor_batch.avsc, so it cannot
-drift from the schema every other arm fetches.
-"""
+title   = "No schema registry"
+what    = "Vector cannot read from a schema registry, so this setup contains the schema. Vector does no registry lookups, and it cannot detect a schema change during a run."
 affects = ["decode-path"]
 
 # One variant. Vector's clickhouse sink also offers ArrowStream, which ClickHouse

@@ -23,9 +23,10 @@ Two rules from [methodology/](methodology/) decide most of these:
   this benchmark, not a result, and leaving a configuration win on the table is
   the same failure as fabricating a number.
 
-If the system cannot express part of the spec, that is a `[[deviations]]` entry
-in the descriptor rather than a quiet departure. The site renders deviations from
-the same source the driver reads, so prose cannot drift from behaviour.
+Your system can differ from the spec in a way that changes how a reader
+understands a figure. Add a `[[deviations]]` entry to the descriptor for each of
+these differences. The site shows these entries beside the results. Describe
+every other difference in the README for your system.
 
 ## Adding a system
 
@@ -60,9 +61,13 @@ strict on purpose — unknown keys are an error, not something ignored:
   alone does not count as corroboration. A JVM container that declares none
   records no `gc_*` metrics at all — an absence, never a zero — so omitting the
   key silently forfeits the GC row.
-- `[[deviations]]` — rule 4, as data. Each entry is a `what` (required and
-  non-empty: the fact that differs), a `why` (the part a reader weighs), and an
-  `affects` list naming the published quantities the difference touches;
+- `[[deviations]]` — rule 4, as data. Each entry has a `title` and a `what`,
+  and both are required. The `title` is a few words. The `what` is one to four
+  short sentences that say what differs and what this does to the figures. Write
+  both in [Simplified Technical English](https://asd-ste100.org/about_STE.html),
+  so that a reader who does not know the system can follow them. Do not repeat a
+  result in the text, because results change. Each entry also has an `affects`
+  list naming the published quantities the difference touches;
   `"envelope"` in `affects` is the exact value the control-plane requirement
   above keys on. It is a table rather than README prose so the site can render
   it from the same source the driver reads.

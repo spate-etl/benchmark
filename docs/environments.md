@@ -49,9 +49,8 @@ hardware.
 ## The envelope
 
 **Per system: 32 CPUs and 96 GiB of data plane.** A control plane — a Flink
-JobManager, a Connect coordinator — is allocated on top, with its *measured*
-consumption published alongside the arm's total rather than pre-charged against
-it. Swap is disabled so memory pressure surfaces rather than hiding.
+JobManager, a Connect coordinator — is allocated on top. The CPU and memory
+totals for the system include what the control plane used. Swap is disabled so memory pressure surfaces rather than hiding.
 
 Memory is deliberately far more than any arm needs, so that no garbage-collected
 runtime is penalised for an allocation we chose.

@@ -227,11 +227,12 @@ Dockerfile is read, not executed, to check it. The `-debian` variant rather than
   `strip_schema_id_prefix` discards the 5-byte Confluent frame *without
   validating the schema id*. The arm pays no registry lookup, ever (the other
   arms pay one and then cache), and cannot detect a writer-schema change
-  mid-run. Declared in `[[deviations]]`; the baked schema is manufactured at
+  mid-run. The baked schema is manufactured at
   image build from the committed `.avsc` so it cannot drift.
-- **It does not send `insert_deduplication_token`** — like every non-Spate arm.
+- **It does not send `insert_deduplication_token`.** The Spate and Kafka Connect
+  arms do.
   The shared DDL sets `non_replicated_deduplication_window = 1000`, so
-  ClickHouse hashes this arm's blocks and skips hashing Spate's. Its duplicate
+  ClickHouse hashes this arm's blocks. Its duplicate
   count is reported rather than suppressed.
 - **`upcase` is Unicode uppercase, not ASCII.** The contract specifies
   ASCII-only. On this corpus the two agree — metric names are drawn from a

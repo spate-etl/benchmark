@@ -23,9 +23,9 @@ protocol. Whatever comes back gets reported against what you predicted here,
 including when it does not move.
 -->
 
-## The two rules
+## The rules
 
-<!-- For a change to an arm. Both are from methodology/. -->
+<!-- For a change to an arm. They are from methodology/. -->
 
 - [ ] **Rule 1** — this uses the best API the system ships and does not
       hand-write its internals. Configuration tuning is unlimited and expected;
@@ -33,8 +33,8 @@ including when it does not move.
       it wins.
 - [ ] **Rule 2** — this optimises hard within rule 1. A slow competitor arm is a
       bug in this benchmark, not a result.
-- [ ] Anything the system cannot express is declared in the descriptor rather
-      than departed from quietly.
+- [ ] **Rule 4** — each difference that changes how a reader understands a figure
+      has a `[[deviations]]` entry. The README describes every other difference.
 
 ## Checks
 
