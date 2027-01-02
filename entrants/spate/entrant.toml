@@ -122,7 +122,7 @@ reports  = { wire_format = "native" }
 # carry the same batch settings.
 [[variants]]
 id       = "rowbinary"
-label    = "Spate · RowBinary"
+label    = "Spate · RowBinaryWithNamesAndTypes"
 approach = "realistic"
 env      = { FORMAT = "rowbinary" }
 knobs    = { threads = 32, shards = 32, inflight = 4, linger_ms = 500, max_rows = 262144, compression = "lz4", io_threads = 2, consumers = 1 }

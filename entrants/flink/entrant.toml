@@ -161,7 +161,7 @@ memory across every subtask.
 # format the arm can write, and the id says which.
 [[variants]]
 id       = "rowbinary-nt"
-label    = "Flink · RowBinary"
+label    = "Flink · RowBinaryWithNamesAndTypes"
 approach = "realistic"
 default  = true
 knobs    = { parallelism = 32, slots = 32, process_mib = 21504, network_memory_max = "9223372036854775807b", runtime_image = "flink:2.2.1-java17", jvm_opts = "", avro_mode = "specific", linger_ms = 1000, max_rows = 12500, buffered_rows = 25000, inflight = 1, max_batch_bytes = 16777216, poll_records = 500, partition_fetch_bytes = 1048576, fetch_bytes = 52428800, connections = 10, network_buffer_bytes = 300000 }
