@@ -78,6 +78,13 @@ what    = "Runs as two containers: the 32 CPU / 96 GiB data plane, plus a JobMan
 why     = "Flink cannot run a standalone job without a JobManager. Its measured consumption (0.07–0.21 cores) is published beside the arm's totals rather than silently pre-charged against the data plane's budget."
 affects = ["envelope"]
 
+[[explanations]]
+about   = "infra_bound"
+variant = "rowbinary-nt"
+version = "2.2.1"
+knobs   = { max_rows = 12500, inflight = 1 }
+text    = "ClickHouse made Flink wait on its inserts, because Flink sends many small ones. With a faster database, Flink could finish sooner."
+
 [guarantees]
 delivery    = "at-least-once"
 durability  = "checkpoint"
@@ -154,7 +161,7 @@ memory across every subtask.
 # format the arm can write, and the id says which.
 [[variants]]
 id       = "rowbinary-nt"
-label    = "Flink 2.2.1 · RowBinary"
+label    = "Flink · RowBinary"
 approach = "realistic"
 default  = true
 knobs    = { parallelism = 32, slots = 32, process_mib = 21504, network_memory_max = "9223372036854775807b", runtime_image = "flink:2.2.1-java17", jvm_opts = "", avro_mode = "specific", linger_ms = 1000, max_rows = 12500, buffered_rows = 25000, inflight = 1, max_batch_bytes = 16777216, poll_records = 500, partition_fetch_bytes = 1048576, fetch_bytes = 52428800, connections = 10, network_buffer_bytes = 300000 }

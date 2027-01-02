@@ -122,7 +122,7 @@ affects = ["decode-path"]
 # one. JSONEachRow is what the sink has always shipped as GA.
 [[variants]]
 id       = "json-each-row"
-label    = "Vector · JSONEachRow"
+label    = "Vector · JSON"
 approach = "realistic"
 default  = true
 env      = { FORMAT = "json_each_row" }

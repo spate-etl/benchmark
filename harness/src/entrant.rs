@@ -76,6 +76,9 @@ pub struct Spec {
     /// can render it.
     #[serde(default, rename = "deviations")]
     pub deviations: Vec<Deviation>,
+    /// Reasons for published figures, each tied to what it was written about.
+    #[serde(default, rename = "explanations")]
+    pub explanations: Vec<Explanation>,
     /// Arm-specific ClickHouse objects and attribution facts.
     #[serde(default)]
     pub clickhouse: Option<ClickhouseSpec>,
@@ -565,7 +568,7 @@ pub fn placeholder_tokens(raw: &str) -> Vec<(&str, Option<&str>)> {
 ///
 /// `methodology/` and `CONTRIBUTING.md` have required this table since before
 /// it was parseable, and the site has typed and rendered it for as long
-/// (`website/src/components/Results/data.ts`) — the field names here are that
+/// (`website/src/components/Results/data.ts` in the spate repository) — the field names here are that
 /// type's, deliberately, so the descriptor and the page cannot disagree about
 /// what a deviation is made of. Until this struct existed, `deny_unknown_fields`
 /// turned any attempt to comply with rule 4 into a parse error, which is the
@@ -582,6 +585,40 @@ pub struct Deviation {
     /// `server-side-cpu`, `latency`. Free-form: the site prints them verbatim.
     #[serde(default)]
     pub affects: Vec<String>,
+}
+
+/// A hand-written reason for one of an arm's published figures.
+///
+/// A new version or a changed knob can make the reason false. The site
+/// therefore shows an entry only beside a result with the same version and the
+/// same value for every knob in `knobs`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Explanation {
+    /// What the text explains.
+    pub about: About,
+    /// The id of the variant it describes.
+    pub variant: String,
+    /// The version on the records it describes, as the harness wrote it.
+    pub version: String,
+    /// The recorded knob values the reason depends on.
+    #[serde(default)]
+    pub knobs: BTreeMap<String, toml::Value>,
+    /// The reason, in full sentences. The site prints it as it stands.
+    pub text: String,
+}
+
+/// What an [`Explanation`] explains. Each one has a place on the results page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum About {
+    /// Why the infrastructure limited the run. Shown only beside a result with
+    /// `status: infra_bound`.
+    InfraBound,
+    /// What the rows per second per core leave out.
+    RowsPerSPerCore,
+    /// What decides the peak memory.
+    PeakAnonBytes,
 }
 
 /// Arm-specific ClickHouse objects and how the arm's inserts reach the log.
@@ -834,6 +871,7 @@ fn validate(e: &Entrant) -> Vec<String> {
     validate_env(e, &mut errs, &at);
     validate_constraints(e, &mut errs, &at);
     validate_deviations(e, &mut errs, &at);
+    validate_explanations(e, &mut errs, &at);
     validate_clickhouse(e, &mut errs, &at);
 
     errs
@@ -884,6 +922,49 @@ fn validate_deviations(e: &Entrant, errs: &mut Vec<String>, at: &dyn Fn(String) 
              arm runs inside, and the deviation is where a reader is told so."
                 .to_owned(),
         ));
+    }
+}
+
+/// Refuses an explanation that the site could never show, or would show twice.
+///
+/// A knob is checked by name only. Its value describes published records, and a
+/// descriptor can move on before the arm is measured again.
+fn validate_explanations(e: &Entrant, errs: &mut Vec<String>, at: &dyn Fn(String) -> String) {
+    for (i, x) in e.spec.explanations.iter().enumerate() {
+        match e.spec.variants.iter().find(|v| v.id == x.variant) {
+            None => errs.push(at(format!(
+                "[[explanations]] entry {i} names the unknown variant {:?}",
+                x.variant
+            ))),
+            Some(v) => {
+                for k in x.knobs.keys().filter(|k| !v.knobs.contains_key(*k)) {
+                    errs.push(at(format!(
+                        "[[explanations]] entry {i} names the knob {k:?}, and variant {:?} \
+                         does not declare it",
+                        v.id
+                    )));
+                }
+            }
+        }
+        if x.version.trim().is_empty() {
+            errs.push(at(format!(
+                "[[explanations]] entry {i} has an empty `version`"
+            )));
+        }
+        if x.text.trim().is_empty() {
+            errs.push(at(format!(
+                "[[explanations]] entry {i} has an empty `text`"
+            )));
+        }
+        let same = |y: &&Explanation| {
+            (y.about, &y.variant, &y.version) == (x.about, &x.variant, &x.version)
+        };
+        if e.spec.explanations[..i].iter().any(|y| same(&y)) {
+            errs.push(at(format!(
+                "[[explanations]] entry {i} repeats the `about`, `variant` and `version` of \
+                 an earlier entry"
+            )));
+        }
     }
 }
 
@@ -1413,6 +1494,7 @@ mod tests {
                 variants,
                 constraints: Vec::new(),
                 deviations: Vec::new(),
+                explanations: Vec::new(),
                 clickhouse: None,
                 planned: None,
             },
@@ -1681,6 +1763,70 @@ mod tests {
         let mut errs = Vec::new();
         validate_deviations(&e, &mut errs, &at);
         assert!(errs.is_empty(), "{errs:?}");
+    }
+
+    /// A valid explanation of the arm [`explanation_errors`] builds, as TOML.
+    const EXPLANATION: &str = r#"
+        about = "infra_bound"
+        variant = "only"
+        version = "1.0"
+        knobs = { max_rows = 12500 }
+        text = "The inserts are small."
+    "#;
+
+    /// What [`validate_explanations`] says of an arm that has one variant,
+    /// `only`, with the knob `max_rows`.
+    fn explanation_errors(entries: &[String]) -> Vec<String> {
+        let mut only = variant("only", Approach::Realistic, &[]);
+        only.knobs = BTreeMap::from([("max_rows".to_owned(), toml::Value::Integer(25_000))]);
+        let mut e = entrant_with(vec![only]);
+        e.spec.explanations = entries
+            .iter()
+            .map(|t| toml::from_str(t).expect("the entry parses"))
+            .collect();
+        let mut errs = Vec::new();
+        validate_explanations(&e, &mut errs, &|m| m);
+        errs
+    }
+
+    #[test]
+    fn an_explanation_the_site_could_not_show_is_refused() {
+        // The knob's value differs from the descriptor's, which is allowed.
+        assert_eq!(
+            explanation_errors(&[EXPLANATION.to_owned()]),
+            Vec::<String>::new()
+        );
+        for (from, to, says) in [
+            (r#""only""#, r#""other""#, r#"unknown variant "other""#),
+            ("max_rows", "max_row", r#"the knob "max_row""#),
+            (r#""1.0""#, r#"" ""#, "empty `version`"),
+            ("The inserts are small.", " ", "empty `text`"),
+        ] {
+            let errs = explanation_errors(&[EXPLANATION.replace(from, to)]);
+            assert_eq!(errs.len(), 1, "{to}: {errs:?}");
+            assert!(errs[0].contains(says), "{to}: {errs:?}");
+        }
+    }
+
+    #[test]
+    fn two_explanations_of_one_figure_are_refused() {
+        let again = EXPLANATION.replace("small", "slow");
+        let errs = explanation_errors(&[EXPLANATION.to_owned(), again.clone()]);
+        assert_eq!(errs.len(), 1, "{errs:?}");
+        assert!(errs[0].contains("entry 1 repeats"), "{errs:?}");
+
+        for (from, to) in [("infra_bound", "peak_anon_bytes"), ("1.0", "2.0")] {
+            let other = again.replace(from, to);
+            let errs = explanation_errors(&[EXPLANATION.to_owned(), other]);
+            assert!(errs.is_empty(), "{to}: {errs:?}");
+        }
+    }
+
+    #[test]
+    fn an_explanation_of_something_the_page_has_no_place_for_does_not_parse() {
+        let entry = EXPLANATION.replace("infra_bound", "peak_anon_byte");
+        let refused = toml::from_str::<Explanation>(&entry).expect_err("a misspelled `about`");
+        assert!(refused.to_string().contains("unknown variant"), "{refused}");
     }
 
     /// CONTRIBUTING.md's normative rule: a control-plane container is budgeted
