@@ -47,15 +47,16 @@ Community Licence over parts of the connector set.
 
 ### Apache Iggy connectors
 
-Three properties of Iggy's connector runtime block this arm. They were read in
-its source at commit `412014a`, and they say nothing about the Iggy broker.
+Iggy's ClickHouse sink does not support at-least-once delivery, and every arm here
+must deliver at least once. Its connector runtime has an at-least-once mode, and
+five of its other sinks use it. This was read in the source of
+`apache/iggy-connectors` at commit `3d21fb6`, on January 2, 2027. It says nothing
+about the Iggy broker.
 
-- It cannot deliver a decoded Avro payload to any sink. The ClickHouse sink gets
-  the payload under the wrong label and drops it, with no error.
-- It commits its position in the stream with the poll, before the sink has the
-  batch. A crash between the two loses the batch, and every arm here must deliver
-  at least once.
-- It uses one connection with one request in flight, so it cannot use 32 cores.
+[The upstream issue](https://github.com/apache/iggy-connectors/issues/53) tracks
+at-least-once delivery for the sinks. The arm also needs Spate's own
+[Iggy source](https://github.com/spate-etl/spate/issues/358) and
+[Iggy sink](https://github.com/spate-etl/spate/issues/359).
 
 [Issue #65](https://github.com/spate-etl/benchmark/issues/65) tracks this arm.
 
