@@ -40,8 +40,8 @@ strict on purpose — unknown keys are an error, not something ignored:
 
 - `[entrant]` — `id` must equal the directory name and is the join key used by
   every result record; plus `licence`, `vendor`, `kind`, `language`, `runtime`
-  and `status`. `status = "planned"` relaxes everything below, so a roadmap entry
-  does not have to invent an envelope in order to be listed.
+  and `status`. `status` is `active`, or `historical` for a system that is no
+  longer re-run. Both need everything below.
 - `[maintainer]`, `[display]` — `display.hue` is an angle, not a hex colour, and
   must sit at least 20° from every other entrant's. `display.order` must be
   unique.

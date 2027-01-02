@@ -10,9 +10,8 @@ docs     = "https://clickhouse.com/docs/integrations/kafka/clickhouse-kafka-conn
 # ASF's own, the connector is Apache-2.0, and the Avro converter's artifacts are
 # Apache-2.0 at the POM level (verified against
 # packages.confluent.io/maven/io/confluent/kafka-connect-avro-converter/8.3.0).
-# The former [planned].licence_gate concerned the Confluent Community Licence,
-# which covers the Schema Registry *server* and the Confluent Platform *images*
-# — neither is present in this arm. The converter's non-Central origin is still
+# The Confluent Community Licence covers the Schema Registry *server* and the
+# Confluent Platform *images* — neither is present in this arm. The converter's non-Central origin is still
 # declared under [[deviations]] rather than smoothed over.
 licence  = "Apache-2.0"
 vendor   = "clickhouse"

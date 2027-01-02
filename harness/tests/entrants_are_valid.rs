@@ -13,7 +13,7 @@
 
 use std::path::{Path, PathBuf};
 
-use spate_benchmark_harness::entrant::{self, Approach, Role, Status};
+use spate_benchmark_harness::entrant::{self, Approach, Role};
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -57,10 +57,7 @@ fn the_vendor_entry_is_unique_and_present() {
 #[test]
 fn every_active_entrant_has_a_realistic_default() {
     let entrants = entrant::load_all(&entrants_dir()).expect("descriptors valid");
-    for e in entrants
-        .iter()
-        .filter(|e| e.spec.entrant.status.is_runnable())
-    {
+    for e in &entrants {
         let d = e.default_variant().expect("a default variant");
         assert_eq!(
             d.approach,
@@ -68,27 +65,6 @@ fn every_active_entrant_has_a_realistic_default() {
             "{}: default variant {} must be realistic",
             e.id(),
             d.id
-        );
-    }
-}
-
-#[test]
-fn planned_entrants_explain_themselves() {
-    // A roadmap that says only "later" is a promise, not a plan. Anything not yet
-    // measured has to say what is blocking it, so the gap is legible to a reader
-    // deciding whether the omission is convenient for us.
-    let entrants = entrant::load_all(&entrants_dir()).expect("descriptors valid");
-    let planned: Vec<_> = entrants
-        .iter()
-        .filter(|e| e.spec.entrant.status == Status::Planned)
-        .collect();
-    assert!(!planned.is_empty(), "expected the roadmap to be non-empty");
-    for e in planned {
-        let p = e.spec.planned.as_ref().expect("[planned] present");
-        assert!(
-            p.blockers.trim().len() > 40,
-            "{}: [planned].blockers is too thin to be informative",
-            e.id()
         );
     }
 }

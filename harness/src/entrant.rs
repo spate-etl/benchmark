@@ -47,13 +47,13 @@ pub struct Spec {
     pub maintainer: Maintainer,
     /// Presentation metadata, so the site hardcodes none.
     pub display: Display,
-    /// How to learn what version actually ran. Absent for `planned` entrants.
+    /// How to learn what version actually ran. Required by validation.
     #[serde(default)]
     pub version: Option<VersionSource>,
-    /// How to build the image. Absent for `planned` entrants.
+    /// How to build the image. Required by validation.
     #[serde(default)]
     pub build: Option<Build>,
-    /// The resource envelope. Absent for `planned` entrants.
+    /// The resource envelope. Required by validation.
     #[serde(default)]
     pub envelope: Option<Envelope>,
     /// Delivery semantics, published beside the numbers.
@@ -82,9 +82,6 @@ pub struct Spec {
     /// Arm-specific ClickHouse objects and attribution facts.
     #[serde(default)]
     pub clickhouse: Option<ClickhouseSpec>,
-    /// Why an entrant is not yet built.
-    #[serde(default)]
-    pub planned: Option<Planned>,
 }
 
 /// Identity and the facets the site filters on.
@@ -116,26 +113,14 @@ pub struct Identity {
     pub status: Status,
 }
 
-/// Whether an entrant is measured, planned, or retired.
+/// Whether an entrant is still measured.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     /// Built and measured.
     Active,
-    /// Declared but not yet implemented. Validation is relaxed.
-    Planned,
     /// Was measured; no longer re-run. Results stay published and visible.
     Historical,
-    /// Removed at the maintainer's request or because it no longer applies.
-    Withdrawn,
-}
-
-impl Status {
-    /// Whether this entrant must carry a buildable, runnable definition.
-    #[must_use]
-    pub fn is_runnable(self) -> bool {
-        matches!(self, Self::Active | Self::Historical)
-    }
 }
 
 /// Contact and upstream-review state.
@@ -688,20 +673,6 @@ pub struct ClickhouseSpec {
     pub forwarded_inserts: bool,
 }
 
-/// Why an entrant is declared but not yet built.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Planned {
-    #[serde(default)]
-    pub tracking: String,
-    #[serde(default)]
-    pub blockers: String,
-    /// Present when publication is gated on a licence review rather than on
-    /// engineering.
-    #[serde(default)]
-    pub licence_gate: String,
-}
-
 impl Entrant {
     /// The entrant's id.
     #[must_use]
@@ -795,9 +766,7 @@ fn load_one(dir: &Path, path: &Path) -> Result<Entrant, Vec<String>> {
     }
 }
 
-/// Per-entrant validation. Status-gated: `planned` relaxes everything that
-/// requires an implementation, so a roadmap entry does not have to lie about
-/// having an envelope in order to be listed.
+/// Per-entrant validation.
 fn validate(e: &Entrant) -> Vec<String> {
     let mut errs = Vec::new();
     let id = e.id();
@@ -841,17 +810,6 @@ fn validate(e: &Entrant) -> Vec<String> {
         )));
     }
 
-    if !e.spec.entrant.status.is_runnable() {
-        // A planned entrant must say why, or it is an empty promise.
-        if e.spec.planned.is_none() {
-            errs.push(at(
-                "status is not runnable but [planned] is absent".to_owned()
-            ));
-        }
-        return errs;
-    }
-
-    // From here on the entrant claims to be measurable.
     if e.spec.build.is_none() {
         errs.push(at("active entrant has no [build]".to_owned()));
     }
@@ -1496,7 +1454,6 @@ mod tests {
                 deviations: Vec::new(),
                 explanations: Vec::new(),
                 clickhouse: None,
-                planned: None,
             },
         }
     }
@@ -1517,6 +1474,46 @@ mod tests {
         assert_eq!(parse("stripped"), Ok(Approach::Stripped));
         let refused = parse("tuned").expect_err("the methodology has no such class");
         assert!(refused.contains("unknown variant `tuned`"), "{refused}");
+    }
+
+    /// Every status needs a full definition, so a descriptor cannot stand in for
+    /// a system that has none.
+    #[test]
+    fn a_status_without_a_measured_system_is_refused() {
+        #[derive(Debug, Deserialize)]
+        struct Probe {
+            status: Status,
+        }
+        let parse = |status: &str| {
+            toml::from_str::<Probe>(&format!("status = \"{status}\""))
+                .map(|p| p.status)
+                .map_err(|e| e.to_string())
+        };
+        assert_eq!(parse("active"), Ok(Status::Active));
+        assert_eq!(parse("historical"), Ok(Status::Historical));
+        for gone in ["planned", "withdrawn"] {
+            let refused = parse(gone).expect_err("no such status");
+            assert!(
+                refused.contains(&format!("unknown variant `{gone}`")),
+                "{refused}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_descriptor_without_a_definition_is_refused() {
+        for status in [Status::Active, Status::Historical] {
+            let mut e = entrant_with(Vec::new());
+            e.spec.entrant.status = status;
+            let errs = validate(&e);
+            for section in ["[version]", "[build]", "[envelope]", "[guarantees]"] {
+                assert!(
+                    errs.iter()
+                        .any(|m| m.contains(&format!("has no {section}"))),
+                    "{status:?} without {section}: {errs:?}"
+                );
+            }
+        }
     }
 
     fn errors_from(variants: Vec<Variant>) -> Vec<String> {
