@@ -3323,8 +3323,8 @@ fn ceiling_table() -> &'static str {
 /// not. That is work an arm which sends no `insert_deduplication_token` pays and
 /// this rig now does not, so it points the figure slightly HIGH — and it is far
 /// smaller than the merge work the deduplicating rig omitted, which is the trade
-/// this makes. An arm that sends a token asks the server for no hash,
-/// so for that arm the ceiling table is exact. `ddl.sql` names these arms.
+/// this makes. The Spate arm sends a token and inserts directly into
+/// the target, so for that arm the ceiling table is exact.
 ///
 /// # Errors
 ///
