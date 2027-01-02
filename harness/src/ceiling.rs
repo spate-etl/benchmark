@@ -3,13 +3,13 @@
 //!
 //! `methodology/` says that before any arm is published, a ceiling pass
 //! measures what ClickHouse and the broker can actually absorb at their declared
-//! caps. **An arm exceeding 70% of the broker's consume ceiling is infra-bound
-//! and cannot be published as a system comparison.** ClickHouse is held to its
-//! measured saturation over the arm's window instead, and its ingest ceiling
-//! takes the same 70% rule only when the window's counters are missing; see
-//! [`Headroom::verdict`]. Those rules are the defence of the claim "we are not
-//! measuring the infrastructure". This module is where they become true rather
-//! than asserted.
+//! caps. **An arm exceeding 70% of the broker's consume ceiling is infra-bound:**
+//! it is published with a label saying so. ClickHouse is held to its measured
+//! saturation over the arm's window instead, and its ingest ceiling takes the
+//! same 70% rule only when the window's counters are missing; see
+//! [`Headroom::verdict`]. Those rules let the page say which runs the
+//! infrastructure limited. This module is where they become true rather than
+//! asserted.
 //!
 //! # The defect this module closes
 //!
@@ -37,7 +37,7 @@
 //! arm exceeded**, by between 100% and 162%. A ceiling an arm exceeds is not a
 //! ceiling; it is a measurement of the rig, and it is the most expensive kind of
 //! wrong number this file can hold, because a too-low ingest ceiling marks honest
-//! arms `infra_bound` and refuses to publish them.
+//! arms `infra_bound` and labels them as limited when they were not.
 //!
 //! The cause was that one `--threads` drove both passes. The consume pass is
 //! naturally bounded by partition count and correctly refuses more threads than
@@ -296,10 +296,10 @@
 //! clock starts**, and then POSTs pre-encoded blocks from several threads. If
 //! the harness's own inserter is the constraint rather than ClickHouse, the
 //! measured ceiling comes out too *low*, the gate comes out too *strict*, and
-//! the cost is a result we decline to publish. The opposite error — a ceiling
-//! that is too high — publishes an infra-bound arm as a system comparison, which
-//! is the one outcome the limit exists to prevent. The error is deliberately
-//! pointed in the direction that only ever costs us results.
+//! the cost is a label on an arm that nothing limited. The opposite error — a
+//! ceiling that is too high — publishes an infra-bound arm without its label,
+//! which is the one outcome the limit exists to prevent. The error is
+//! deliberately pointed in the direction that only ever adds a label.
 //!
 //! # This is a maintainer command
 //!
@@ -320,8 +320,8 @@ use crate::infra::Endpoints;
 
 /// The fraction of a measured ceiling above which an arm is infra-bound.
 ///
-/// Above this we are measuring the shared infrastructure rather than the system,
-/// and the run is recorded with `status: infra_bound` rather than published.
+/// Above this the shared infrastructure may be what sets the arm's speed, and the
+/// run is recorded with `status: infra_bound`.
 /// It always applies to the broker's consume ceiling. It applies to the
 /// ClickHouse ingest ceiling only when the window's ClickHouse counters are
 /// missing; see [`ServerLoad`].
@@ -2297,8 +2297,8 @@ const INGEST_CONCURRENCY_FROM: u64 = 2;
 /// The cost of a coarse ladder is that the winning rung is the best of a handful
 /// of powers of two rather than the true optimum, so the figure can be slightly
 /// below what a perfectly tuned inserter would extract. That is the strict
-/// direction — a slightly low ceiling refuses results, a high one publishes
-/// infra-bound arms as system comparisons — and it is the same trade this module
+/// direction — a slightly low ceiling labels too many arms, a high one leaves
+/// infra-bound arms without a label — and it is the same trade this module
 /// makes everywhere else.
 const INGEST_CONCURRENCY_STEP: u64 = 2;
 
@@ -4793,8 +4793,8 @@ pub fn describe(ceilings: &Ceilings, gate: &Ceiling) -> String {
     ));
     if gate.refusals.is_empty() {
         out.push_str(&format!(
-            "gate:       an arm above {:.0}% of a ceiling is infra-bound and is recorded as \
-             such rather than published\n",
+            "gate:       an arm above {:.0}% of a ceiling is infra-bound and is published \
+             with a label\n",
             HEADROOM_LIMIT * 100.0
         ));
     } else {
@@ -6125,8 +6125,8 @@ mod tests {
 
     /// A gain inside the margin is not a gain. It neither continues the sweep
     /// nor becomes the figure, so the ceiling is understated by at most the
-    /// margin — the strict direction, which costs results rather than
-    /// publishing infra-bound ones.
+    /// margin — the strict direction, which labels too many arms rather than
+    /// too few.
     #[test]
     fn a_gain_smaller_than_the_margin_neither_continues_the_sweep_nor_becomes_the_ceiling() {
         let sweep = run_sweep(INGEST_CONCURRENCY_MAX, |c| match c {

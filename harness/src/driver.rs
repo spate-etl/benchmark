@@ -2306,8 +2306,8 @@ fn run_arm(
     // The headroom rule, enforced rather than checked by hand. The broker is
     // held to its consume ceiling, and ClickHouse to its measured saturation
     // over the window, with its ingest ceiling deciding only when the counters
-    // are missing. Past either we are measuring the shared infrastructure and
-    // not the system, so the record is marked `Status::InfraBound` — and it keeps its
+    // are missing. Past either the shared infrastructure may be what sets the
+    // arm's speed, so the record is marked `Status::InfraBound` — and it keeps its
     // full metric set, because `InfraBound::carries_metrics()` is true. Emitting
     // nothing would make "we ran this arm and it blew the headroom limit"
     // indistinguishable from "we never ran it", and the first of those is a
@@ -2358,7 +2358,7 @@ fn run_arm(
     if verdict.infra_bound() {
         status = Status::InfraBound;
         // Said on the terminal for the operator watching, and in the note for
-        // everyone after: a demotion only reads as one to someone who
+        // everyone after: a limit only reads as one to someone who
         // remembers the rule, and `status` only to someone who knows the
         // schema, while the note is what the site renders beside the number
         // and what one line of JSONL shows.
@@ -3534,15 +3534,15 @@ fn with_logs(reason: &str, logs: &str) -> String {
     format!("{reason}{LOG_SEPARATOR}{logs}")
 }
 
-/// What a demoted record says about itself, in prose.
+/// What an infra-bound record says about itself, in prose.
 ///
 /// One spelling for the terminal and the note, so the line an operator reads
 /// during a sweep and the line a reader finds in `results/` months later cannot
-/// disagree about why the number was demoted.
+/// disagree about what limited the run.
 fn infra_bound_notice(verdict: &ceiling::Verdict) -> String {
     format!(
-        "INFRA-BOUND: {}, so this number describes the shared infrastructure rather \
-         than the system",
+        "INFRA-BOUND: {}, so the shared infrastructure limited this run and the \
+         number may understate the system",
         verdict.reasons().join("; ")
     )
 }
@@ -4582,7 +4582,7 @@ mod tests {
     /// container belong to the first only — the site renders `note` beside the
     /// gap, and a JVM stack trace there is a wall rather than a finding.
     /// A demoted record must say so in prose, not only in `status`. The share
-    /// alone reads as a demotion only to someone holding the rule, and the note
+    /// alone reads as a limit only to someone holding the rule, and the note
     /// is what the site renders beside the number.
     #[test]
     fn the_infra_bound_notice_names_the_limit_it_broke() {
@@ -4613,7 +4613,7 @@ mod tests {
             );
             assert!(
                 notice.contains("shared infrastructure"),
-                "the notice must say what the number describes instead: {notice}"
+                "the notice must say that the infrastructure limited the run: {notice}"
             );
             // Survives `note_for`'s truncation, so a refusal carrying it keeps it.
             assert!(notice.chars().count() < NOTE_MAX_CHARS, "{notice}");

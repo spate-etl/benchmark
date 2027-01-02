@@ -335,14 +335,9 @@ pub struct Variant {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Approach {
-    /// Rules 1 and 3 satisfied: what a competent user would deploy.
-    /// Headline-eligible, and the class every arm must have one of, because a
-    /// tuned best must never be the only figure an arm publishes.
+    /// Rules 1 and 3 satisfied: what a competent user would deploy. Ranked, and
+    /// the class every arm's default variant must have.
     Realistic,
-    /// Rule-1 compliant but not what a typical user would deploy.
-    /// Headline-eligible, and labelled wherever it appears: the label is a
-    /// claim about deployability, not about the measurement.
-    Tuned,
     /// Uses code the project does not ship, or drops a guarantee. Shown and
     /// filterable, never ranked; exists to quantify a specific effect.
     Stripped,
@@ -1289,12 +1284,8 @@ fn validate_variants(e: &Entrant, errs: &mut Vec<String>, at: &dyn Fn(String) ->
             "expected exactly one variant marked default, found {defaults}"
         )));
     }
-    // This check carries more weight since rule 3 made `tuned` headline-eligible.
-    // It is what guarantees every arm still publishes the figure a user would
-    // actually get: without it an arm could present only its tuned best, and
-    // "how does this behave out of the box" would stop being answerable from the
-    // page. A `stripped` default would additionally put a deliberately
-    // unrepresentative arm in front — the failure the valve exists to prevent.
+    // The site charts the default variant, so a `stripped` default would put a
+    // deliberately unrepresentative arm in front.
     if let Some(d) = e.spec.variants.iter().find(|v| v.default)
         && d.approach != Approach::Realistic
     {
@@ -1426,6 +1417,24 @@ mod tests {
                 planned: None,
             },
         }
+    }
+
+    /// The methodology has two classes. A descriptor that names any other is
+    /// refused when it is read, so an arm cannot carry a class the site has no
+    /// rule for.
+    #[test]
+    fn an_approach_the_methodology_does_not_define_is_refused() {
+        let parse = |approach: &str| {
+            toml::from_str::<Variant>(&format!(
+                "id = \"a\"\nlabel = \"a\"\napproach = \"{approach}\""
+            ))
+            .map(|v| v.approach)
+            .map_err(|e| e.to_string())
+        };
+        assert_eq!(parse("realistic"), Ok(Approach::Realistic));
+        assert_eq!(parse("stripped"), Ok(Approach::Stripped));
+        let refused = parse("tuned").expect_err("the methodology has no such class");
+        assert!(refused.contains("unknown variant `tuned`"), "{refused}");
     }
 
     fn errors_from(variants: Vec<Variant>) -> Vec<String> {

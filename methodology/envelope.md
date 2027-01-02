@@ -147,12 +147,21 @@ it is published on `localhost:18081`; containers reach it at
 `http://spate-bench-redpanda:8081`.
 
 Before any arm is published, a ceiling pass measures what ClickHouse and the
-broker can actually absorb at those caps. Two rules then decide whether a number
-describes the system or the rig, and a run that breaks either is infra-bound and
-cannot be published as a system comparison.
+broker can actually absorb at those caps. Two rules then decide whether the
+infrastructure limited a run. A run that breaks either is infra-bound.
 
-**An arm exceeding 70% of the broker's consume ceiling is infra-bound.** At that
-point we are measuring the broker, not the system.
+**The site ranks and charts an infra-bound run, and says what limited it wherever
+the figure appears.** Every arm gets the same broker and the same ClickHouse, so
+the way an arm uses them is part of its result. For example, ClickHouse delays
+the inserts of an arm that sends many small ones. A user who runs that system
+against the same database meets the same limit.
+
+The label tells the reader that the figure can understate the system. With a
+faster broker or database, the system could go faster. A run that fails a
+correctness gate has no published figure.
+
+**An arm exceeding 70% of the broker's consume ceiling is infra-bound.** Above
+that line, the broker can limit the arm's speed.
 
 **An arm is infra-bound when ClickHouse was saturated over its measurement
 window.** The harness samples ClickHouse's cgroup over the arm's own window and
@@ -180,13 +189,13 @@ for its wire format. Every record says which rule decided
 a flag for each test that fired (`clickhouse_throttled`,
 `clickhouse_cpu_saturated`, `clickhouse_inserts_delayed`), and publishes the
 figures the tests read: `ch_cores_used`, `ch_throttled_share` and
-`ch_delayed_insert_share`. If arms hit either limit, an envelope moves until they
-are engine-bound.
+`ch_delayed_insert_share`. If arms hit either limit, we still move an
+envelope until they are engine-bound.
 
 **Which envelope moves is a diagnosis, not a preference.** Shrinking the arms is
 right when the arms are too big for the rig around them. When the infrastructure
 is the thing at its cap, shrinking every arm makes the comparison smaller for all
 of them and leaves the fault in place. The record carries ClickHouse's counters
 beside the arm's own, so read both, and move whichever is at its cap. Such a run
-is recorded with `status: infra_bound` rather than discarded, so "we ran it and
-it blew the limit" is distinguishable from "we never ran it".
+is recorded with `status: infra_bound`, and the site reads its label from that
+status.
