@@ -23,9 +23,9 @@ protocol. Whatever comes back gets reported against what you predicted here,
 including when it does not move.
 -->
 
-## The two rules
+## The rules
 
-<!-- For a change to an arm. Both are from methodology/. -->
+<!-- For a change to an arm. They are from methodology/. -->
 
 - [ ] **Rule 1** — this uses the best API the system ships and does not
       hand-write its internals. Configuration tuning is unlimited and expected;
