@@ -18,8 +18,8 @@ status   = "active"
 
 [maintainer]
 who = "spate-benchmark"
-# Trivially true: we are upstream. The site renders "n/a" rather than a tick, so
-# this does not read as external validation we have not earned.
+# Trivially true: we are upstream. The site does not show this as a review. It
+# says that Spate's author runs the test.
 reviewed_upstream = true
 
 [display]

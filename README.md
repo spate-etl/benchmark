@@ -11,8 +11,8 @@ This benchmark is built and run by the author of [Spate][spate], which is one of
 the systems it measures. That is a conflict of interest, and the only useful
 response to one is to make it impossible to hide:
 
-- The results page says that Spate's author ran the test. It says so at the top
-  and again beside the rules. The site finds Spate by `vendor = "self"` in the
+- The results page says beside the rules that Spate's author runs the test, and
+  Spate's own page says it too. The site finds Spate by `vendor = "self"` in the
   entrant descriptor, and no site code names a system's id.
 - **No published number is reported by the system that produced it.** Throughput
   is `SELECT count()` against ClickHouse; CPU and memory are cgroup v2 counters
