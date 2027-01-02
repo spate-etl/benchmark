@@ -25,10 +25,11 @@ it whether or not Spate wins.
 the results table leads with. `cpu_us_per_row` is the same measurement inverted
 rather than a second one: the sampler's window cancels out of
 `rows_per_s / cores_used`, leaving rows per CPU-second, so the two are exact
-reciprocals and the site shows one by default and the other on request.
+reciprocals and the results table shows only the first.
 
-Raw throughput is published beside that figure rather than in front of it,
-because the two degrade differently. `rows_per_s` is the corpus over the
+The benchmarks page opens with the time each system took, because a reader can
+picture it without a definition. Compare systems on the per-core figure, because
+the two degrade differently. `rows_per_s` is the corpus over the
 sampler's window, so it absorbs every source of wall-clock contention the shared
 infrastructure produces — broker scheduling, ingest queueing, background merges.
 An arm that no longer saturates its own envelope is one whose throughput
