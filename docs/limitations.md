@@ -61,12 +61,11 @@ per-row compute cost and on nothing else. The work that actually distinguishes
 a stream processor from a pipe — windows, joins, keyed aggregation — is not in
 the workload, for the reason given above.
 
-## Most systems are not here yet
+## Some systems are not here yet
 
-Three of the six declared entrants are unimplemented. Their blockers are written
-down in [the roadmap](./roadmap.md) rather than left implicit, because "we only
-measured the ones we beat" is exactly the accusation a partial comparison invites
-and the only defence is to name what is missing and why.
+Redpanda Connect and Apache Iggy have a descriptor and no published result.
+[The roadmap](./roadmap.md) gives the reason for each. Other systems can run this
+pipeline too, and the comparison says nothing about them.
 
 ## All benchmarks are liars
 
