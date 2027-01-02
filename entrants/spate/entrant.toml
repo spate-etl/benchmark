@@ -101,7 +101,7 @@ CONSUMERS      = "{{knob:consumers}}"
 
 [[variants]]
 id       = "native"
-label    = "Spate · Native"
+label    = "Spate · Native, lz4"
 approach = "realistic"
 default  = true
 env      = { FORMAT = "native" }
@@ -133,7 +133,7 @@ reports  = { wire_format = "rowbinary_nt" }
 # pair isolates the codec.
 [[variants]]
 id       = "native-zstd"
-label    = "Spate · Native · zstd"
+label    = "Spate · Native, zstd level 3"
 approach = "realistic"
 env      = { FORMAT = "native" }
 knobs    = { threads = 32, shards = 32, inflight = 4, linger_ms = 2000, max_rows = 1048576, compression = "zstd:3", io_threads = 2, consumers = 1 }
@@ -142,7 +142,7 @@ reports  = { wire_format = "native" }
 # zstd at level 1, the cheapest level the sink accepts.
 [[variants]]
 id       = "native-zstd1"
-label    = "Spate · Native · zstd:1"
+label    = "Spate · Native, zstd level 1"
 approach = "realistic"
 env      = { FORMAT = "native" }
 knobs    = { threads = 32, shards = 32, inflight = 4, linger_ms = 2000, max_rows = 1048576, compression = "zstd:1", io_threads = 2, consumers = 1 }

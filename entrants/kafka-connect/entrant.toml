@@ -144,7 +144,7 @@ Renders consumer.max.poll.records, which Connect refuses to start on at 0.
 
 [[variants]]
 id       = "rowbinary-mv"
-label    = "Kafka Connect · clickhouse-kafka-connect · RowBinary + MV"
+label    = "Kafka Connect · RowBinary, transform in ClickHouse"
 approach = "realistic"
 default  = true
 knobs    = { tasks = 32, buffer_count = 200, poll_records = 200, buffer_flush_ms = 1000, client_version = "V2", heap_mib = 63488, jvm_opts = "-XX:+UnlockExperimentalVMOptions -XX:ObjectAlignmentInBytes=16 -XX:G1NewSizePercent=60 -XX:ConcGCThreads=12 -XX:+AlwaysPreTouch -XX:+ExitOnOutOfMemoryError" }
@@ -202,3 +202,16 @@ but it is the same mechanism ddl.sql discloses for the Spate arm, so it is
 declared rather than discovered.
 """
 affects = ["dedup"]
+
+[[explanations]]
+about   = "rows_per_s_per_core"
+variant = "rowbinary-mv"
+version = "4.3.1-v1.5.0"
+text    = "Kafka Connect runs its transform inside ClickHouse, so its rate per core leaves that work out."
+
+[[explanations]]
+about   = "peak_anon_bytes"
+variant = "rowbinary-mv"
+version = "4.3.1-v1.5.0"
+knobs   = { heap_mib = 63488 }
+text    = "Kafka Connect has a 62 GiB heap and reserves all of it at the start."

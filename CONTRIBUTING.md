@@ -66,6 +66,14 @@ strict on purpose — unknown keys are an error, not something ignored:
   `"envelope"` in `affects` is the exact value the control-plane requirement
   above keys on. It is a table rather than README prose so the site can render
   it from the same source the driver reads.
+- `[[explanations]]` — optional. Each entry gives the reason for one published
+  figure, and the results page prints its `text`. `about` names what it explains:
+  `infra_bound`, `rows_per_s_per_core` or `peak_anon_bytes`. `variant` and
+  `version` name the results it describes, and `version` is the one on the
+  record. If the reason depends on a setting, add that setting and its recorded
+  value to `knobs`. The page shows an entry only when the version and every knob
+  match the result. After a new version is measured, check the reason and change
+  `version`.
 - `[clickhouse]` — only for arms whose pipeline puts SQL objects on the shared
   server or changes how their inserts appear in `system.query_log`; most arms
   omit it.
