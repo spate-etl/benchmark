@@ -15,7 +15,7 @@ status   = "active"
 
 [maintainer]
 # `spate-benchmark` means we wrote this arm. A third-party contributor puts their
-# own handle here, and the site shows who to contact when an arm breaks.
+# own handle here.
 who = "spate-benchmark"
 # Rule 7. Not yet sent upstream; the site shows this honestly rather than
 # implying a review that has not happened.
