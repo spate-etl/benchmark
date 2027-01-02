@@ -196,8 +196,8 @@ no SMT and no hypervisor. Its environment profile declares
 pipeline are committed in this repository, so the environment is reproducible
 with an AWS account rather than with access to anyone's hardware.
 
-The site shows run-to-run spread on every chart and carries full environment
-provenance in every record. Environments are never drawn on one axis: results
-from any other hardware live under their own environment id, in their own
-comparability group, with that environment's declared class rendered beside
-them.
+Each published figure is the median of an arm's repetitions. `results/` holds
+every repetition, and each record names the environment it was measured on.
+Environments are never drawn on one axis: results from any other hardware live
+under their own environment id, in their own comparability group, with that
+environment's declared class rendered beside them.

@@ -82,11 +82,11 @@ pub enum Kind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
-    /// Ran to completion and passed every gate. Publishable.
+    /// Ran to completion and passed every gate.
     Ok,
     /// The shared infrastructure bound the arm: ClickHouse was saturated over
-    /// the window, or the arm exceeded the headroom limit of a ceiling. The
-    /// number describes ClickHouse or the broker, not the system under test.
+    /// the window, or the arm exceeded the headroom limit of a ceiling.
+    /// Publishable with a label, because the number may understate the system.
     InfraBound,
     /// The system cannot express this variant at all — no fan-out operator, no
     /// Native writer. Carries no metrics, and exists so the site can render an

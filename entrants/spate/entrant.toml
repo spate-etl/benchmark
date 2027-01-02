@@ -6,10 +6,10 @@ name     = "Spate"
 homepage = "https://github.com/spate-etl/spate"
 repo     = "https://github.com/spate-etl/spate"
 licence  = "Apache-2.0"
-# `self` marks this as the vendor's own entry. The site renders a disclosure on
-# every row of an entrant with this value, and nothing in the site branches on
-# the literal id "spate" — a CI lint enforces that, so the neutrality claim is
-# checkable rather than asserted.
+# `self` marks this as the vendor's own entry. The site words its disclosure and
+# its claims from this value, and nothing in the site branches on the literal id
+# "spate" — a CI lint enforces that, so the neutrality claim is checkable rather
+# than asserted.
 vendor   = "self"
 kind     = "etl-framework"
 language = ["rust"]

@@ -125,8 +125,9 @@ any single one can be read. Both must clear before a difference means anything.
 
 The practical consequence for a reader: **two arms within a few percent of each
 other are not ranked by these numbers**, whatever order the page happens to draw
-them in. Every published figure carries the spread across its repetitions for
-exactly this reason.
+them in. The site calls two arms level when their figures are within 5% of each
+other. It also calls them level when the ranges of their repetitions overlap. The
+records hold every repetition, so you can check the spread behind a median.
 
 ## Which mode measures what, and why
 

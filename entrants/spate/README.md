@@ -100,12 +100,12 @@ the recorded toolchain wrong.
   `RowBinaryWithNamesAndTypes`, which is what the framework's `rowbinary`
   setting sends. The gap between the two is server-side rather than
   in our encoder: client CPU per row is near enough equal, while ClickHouse's own
-  cost differs by more than 3×. Presenting Native against Flink would be claiming
-  credit for a gap in the Java client.
+  cost differs by more than 3×. The site's charts show each system's default
+  variant, so they draw `native` beside Flink. The results table shows both of our
+  formats. Read Flink against the `rowbinary` row there.
 - **`rowbinary` sits closest to the headroom limit.** When ClickHouse is
-  saturated over the window a number describes ClickHouse rather than the
-  framework, and the harness records such a run as `infra_bound` rather than
-  publishing it.
+  saturated over the window, it can limit the arm's speed. The harness records
+  such a run as `infra_bound`, and the site labels it.
   Pinning that variant to a slower configuration to duck the gate would be tuning
   around the gate, so it is left where the search put it and the gate is allowed
   to fire.

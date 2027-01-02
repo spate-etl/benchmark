@@ -57,8 +57,9 @@ That is useful and I would like to know. The most likely causes, in order:
 1. **A different environment.** Add your own environment profile rather than
    comparing across; the site will refuse to draw them on one axis, which is
    the intended behaviour rather than an obstacle.
-2. **A busy machine.** Background load moves throughput materially, which is
-   why the site shows run-to-run spread on every chart. Every sweep also
+2. **A busy machine.** Background load changes throughput. Each published figure
+   is the median of an arm's repetitions. `results/` holds every repetition, so
+   you can see how far they differ. Every sweep also
    measures one arm twice under two labels and publishes the difference, so the
    spread the rig itself produces is a figure you can compare yours against
    rather than a number quoted at you.

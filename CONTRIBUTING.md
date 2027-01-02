@@ -96,7 +96,7 @@ strict on purpose — unknown keys are an error, not something ignored:
 - `[guarantees]` — at-least-once, matched to a comparable durability interval.
   Turning fault tolerance off to go faster is not permitted.
 - `[[variants]]` — one per published arm. Each needs an `approach`
-  (`realistic` / `tuned` / `stripped`) and `reports.wire_format`, because the
+  (`realistic` / `stripped`) and `reports.wire_format`, because the
   wire formats are not the same server-side work. The formats the rig can prove
   ceilings for have canonical, exact spellings — `native`, `rowbinary`,
   `rowbinary_nt`, `json_each_row`, `arrow_stream` — and a near miss such as
