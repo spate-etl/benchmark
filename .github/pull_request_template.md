@@ -33,8 +33,8 @@ including when it does not move.
       it wins.
 - [ ] **Rule 2** — this optimises hard within rule 1. A slow competitor arm is a
       bug in this benchmark, not a result.
-- [ ] Anything the system cannot express is declared in the descriptor rather
-      than departed from quietly.
+- [ ] **Rule 4** — each difference that changes how a reader understands a figure
+      has a `[[deviations]]` entry. The README describes every other difference.
 
 ## Checks
 

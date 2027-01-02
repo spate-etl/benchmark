@@ -22,10 +22,9 @@ block, *after* the block has been written through the materialized view, and
 server has acked — so an offset commit implies the rows exist remotely. A
 crash between the remote ack and the commit replays the block, which surfaces
 as the duplicate metric, never as loss. The insert format is **Native**
-(lz4-compressed columnar blocks over the interserver TCP link) — with the
-declared deviation that this is the Distributed engine's internal transfer,
-not a client insert API, so read it against Spate's `native` rather than
-Flink's `rowbinary_nt`.
+(lz4-compressed columnar blocks). The Distributed engine sends it over the
+native TCP protocol, which ClickHouse client libraries can also use. Read it
+against Spate's `native` rather than Flink's `rowbinary_nt`.
 
 There is **no custom code in this arm at all**: three static SQL objects
 ([`initdb/10_ddl.sql`](initdb/10_ddl.sql)), declarative XML
@@ -178,17 +177,26 @@ and it is the price of the setting that makes the guarantee real.
 
 - **The data plane is a database server.** It carries a server's overhead
   (scheduler, system tables, an idle SQL endpoint) inside the envelope, and
-  does its storage on the shared server outside it — both directions are
-  declared in `[[deviations]]` and rendered by the site.
+  does its storage on the shared server outside it.
 - **The latency floor is the flush cadence.** Rows wait up to `flush_ms` in
   the engine's block buffer before the forwarded insert exists to be
-  stamped. Same trade as Spate's `linger_ms = 500`, at **10×** the floor —
-  and here the same knob is also the offset-commit cadence.
+  stamped. The same knob is also the offset-commit cadence.
 - **Durability is "at most 5 s"**: blocks sealing on `block_msgs` before the
   timer commit sooner — stricter than the convention, never looser.
-- **No `insert_deduplication_token` is sent** (like every arm except Spate);
+- **No `insert_deduplication_token` is sent.** The Spate and Kafka Connect arms send one;
   the shared table's `non_replicated_deduplication_window = 1000`
   content-hashes this arm's forwarded blocks. A byte-identical replayed
   block after a crash is *absorbed* by that window — which is what it is for
   — and a replay that re-frames into a different block lands and is reported
   as the duplicate metric, never hidden.
+- **The headroom limit was measured over HTTP.** The harness compares this
+  arm's rate with the fastest rate at which a client inserted Native over HTTP.
+  This arm uses TCP, and we have not measured the limit for TCP.
+- **Server CPU is read with the opposite filter.** The shared server sees this
+  arm's inserts as queries that started on another server. The harness
+  therefore counts queries where `is_initial_query` is false. For every other
+  arm it counts queries where `is_initial_query` is true.
+- **The measured time includes two server starts.** The official image first
+  starts a temporary server, which creates the tables and runs the assert
+  script. It then starts the real server. Drain mode measures from the
+  container start, so both starts count.

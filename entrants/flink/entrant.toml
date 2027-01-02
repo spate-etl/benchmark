@@ -44,8 +44,8 @@ image      = "spate-bench-flink"
 
 # Flink splits across two containers. The data plane gets the full 32 CPU / 96 GiB
 # envelope — the same budget every other arm gets — and the JobManager is
-# allocated on top as control plane. Its measured consumption (0.07–0.21 cores)
-# is published beside the arm's total rather than pre-charged against it.
+# allocated on top as control plane. The arm's CPU and memory totals include what
+# the JobManager used.
 [envelope]
 cpus   = "32"
 memory = "96g"
@@ -74,8 +74,8 @@ gc_log = "/opt/flink/log/gc.log"
 # budgeted on top of the envelope must be declared as a deviation with
 # "envelope" in `affects`, and validation refuses the descriptor without it.
 [[deviations]]
-what    = "Runs as two containers: the 32 CPU / 96 GiB data plane, plus a JobManager control-plane container (1 CPU / 2 GiB) allocated on top of the envelope."
-why     = "Flink cannot run a standalone job without a JobManager. Its measured consumption (0.07–0.21 cores) is published beside the arm's totals rather than silently pre-charged against the data plane's budget."
+title   = "One more process"
+what    = "Flink cannot run a job without a process that coordinates it. That process has 1 core and 2 GiB more than the limit. The figures include the CPU and memory that it used."
 affects = ["envelope"]
 
 [[explanations]]

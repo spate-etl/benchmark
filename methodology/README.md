@@ -153,9 +153,10 @@ site renders them beside the numbers.
    keeps it out of the ranking. This applies even when it makes the system look
    better, and it applies to our own system.
 
-4. **Record every deviation.** If the system cannot express part of the spec, put
-   it in `[[deviations]]` in the descriptor — machine-readable, so the site renders
-   it from the same source the driver reads, and prose cannot drift from behaviour.
+4. **Record every deviation.** Where a difference from the spec changes how a
+   reader understands a figure, put it in `[[deviations]]` in the descriptor. The
+   site shows these entries beside the results. Describe every other difference in
+   the README for the system.
    Kafka Connect, for instance, has no fan-out operator, so its arm must land the
    nested array and flatten with a ClickHouse materialized view — a legitimate
    real-world pattern and an interesting result, but it moves CPU to the server and

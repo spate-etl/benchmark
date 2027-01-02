@@ -245,7 +245,8 @@ Everything in the container is Apache-2.0:
   no supported client-side path to a third-party Confluent-API registry. No
   other Apache-2.0 converter on Maven Central speaks that API at all.
 
-The converter's non-Central origin is declared in `[[deviations]]`.
+The converter comes from Confluent's Maven repository. It is not on Maven
+Central.
 
 ## Differences worth knowing
 
@@ -274,9 +275,11 @@ The converter's non-Central origin is declared in `[[deviations]]`.
   also declared in `[clickhouse].attribution_tables` as the module recommends.
 - **The connector derives `insert_deduplication_token`
   (`topic-partition-minOffset-maxOffset`) on every schema-path insert**, even
-  with `exactlyOnce=false`. Inert here — the landing table is `ENGINE = Null`,
-  no parts, no dedup window — but it is the same mechanism `ddl.sql` discloses
-  for the Spate arm, so it is declared rather than discovered.
+  with `exactlyOnce=false`. The landing table stores nothing, but ClickHouse
+  passes the token through the materialized view to `sensor_events`. On
+  ClickHouse 26.8.36.3, `sensor_events` refuses an insert with a repeated token.
+  ClickHouse does not hash the contents of an insert that has a token, so this
+  arm avoids the same work as the Spate arm.
 - **Connect ≥ 2.7 compatibility statement**: the connector declares Kafka
   Connect 2.7+ compatibility; Kafka 4.3's Connect API is well inside that
   range, but a base-image major bump should re-check it.

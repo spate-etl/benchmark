@@ -69,8 +69,8 @@ interval_ms = 5000
 # this directory, so a reviewer grepping these sources would never find it —
 # this entry is where a reader is told anyway.
 [[deviations]]
-what    = "The framework's writer sets insert_deduplication_token on every sealed batch, so ClickHouse skips content-hash deduplication for this arm's inserts; every other arm's inserts are deduplicated by block content hash."
-why     = "The token is part of the framework's shipped at-least-once delivery path (rule 1: the system's own API, as any user would run it), but it changes what the arm asks of the shared target and favours the vendor's arm, so it is declared rather than left in a SQL comment. See workload/clickhouse/ddl.sql."
+title   = "A token on each insert"
+what    = "Spate sends a token with each insert. ClickHouse uses the token to find an insert that it already has. For most other systems, ClickHouse must compare the contents, and this is more work. This difference helps Spate."
 affects = ["server-side"]
 
 [env]

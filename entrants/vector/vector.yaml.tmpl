@@ -46,7 +46,7 @@ sources:
       avro:
         # Baked at image build from the committed .avsc.
         # `strip_schema_id_prefix` discards the 5-byte Confluent frame without
-        # validating the id — declared as a deviation in entrant.toml.
+        # validating the id. README.md, "Differences worth knowing", says so.
         schema: __AVRO_SCHEMA_JSON__
         strip_schema_id_prefix: true
     librdkafka_options:

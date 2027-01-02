@@ -12,8 +12,8 @@
   packages.confluent.io/maven/io/confluent/kafka-connect-avro-converter/8.3.0/
   and the kafka-schema-registry-client 8.3.0 POM). The Confluent Community
   Licence covers the Schema Registry *server* and the Confluent Platform
-  *images*; neither is present in this arm. The non-Central origin is declared
-  in [[deviations]] in entrant.toml.
+  *images*; neither is present in this arm. The converter comes from
+  Confluent's Maven repository. README.md, "Licence analysis", has the detail.
 
   Apicurio's Apache-2.0 converter was evaluated and rejected: its documented
   Confluent compatibility is server-side (adr/0001 in the apicurio-registry

@@ -72,8 +72,7 @@ pub struct Spec {
     /// before it starts a container.
     #[serde(default, rename = "constraints")]
     pub constraints: Vec<Constraint>,
-    /// Rule 4: every deviation from the common shape, declared where the site
-    /// can render it.
+    /// Rule 4: each deviation that changes how a reader understands a figure.
     #[serde(default, rename = "deviations")]
     pub deviations: Vec<Deviation>,
     /// Reasons for published figures, each tied to what it was written about.
@@ -551,21 +550,16 @@ pub fn placeholder_tokens(raw: &str) -> Vec<(&str, Option<&str>)> {
 
 /// One declared deviation from the common shape (rule 4).
 ///
-/// `methodology/` and `CONTRIBUTING.md` have required this table since before
-/// it was parseable, and the site has typed and rendered it for as long
-/// (`website/src/components/Results/data.ts` in the spate repository) — the field names here are that
-/// type's, deliberately, so the descriptor and the page cannot disagree about
-/// what a deviation is made of. Until this struct existed, `deny_unknown_fields`
-/// turned any attempt to comply with rule 4 into a parse error, which is the
-/// exact inversion of what a disclosure rule is for.
+/// The site shows each entry on the system's page. It reads the descriptor
+/// directly, so a renamed field here also needs a change in
+/// `website/src/components/Results/data.ts` in the spate repository.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Deviation {
-    /// What differs, stated as a fact about this arm.
+    /// A short heading for the difference.
+    pub title: String,
+    /// What differs, and what that does to the published figures.
     pub what: String,
-    /// Why the difference exists — the part a reader weighs.
-    #[serde(default)]
-    pub why: String,
     /// Which published quantities the difference touches, e.g. `envelope`,
     /// `server-side-cpu`, `latency`. Free-form: the site prints them verbatim.
     #[serde(default)]
@@ -852,6 +846,9 @@ fn validate(e: &Entrant) -> Vec<String> {
 /// envelope with nothing on the page saying so.
 fn validate_deviations(e: &Entrant, errs: &mut Vec<String>, at: &dyn Fn(String) -> String) {
     for (i, d) in e.spec.deviations.iter().enumerate() {
+        if d.title.trim().is_empty() {
+            errs.push(at(format!("[[deviations]] entry {i} has an empty `title`")));
+        }
         if d.what.trim().is_empty() {
             errs.push(at(format!(
                 "[[deviations]] entry {i} has an empty `what`; a deviation that does \
@@ -1746,16 +1743,18 @@ mod tests {
         // with its letter while telling a reader nothing.
         let mut e = entrant_with(vec![variant("only", Approach::Realistic, &[])]);
         e.spec.deviations = vec![Deviation {
+            title: "\t".to_owned(),
             what: "  ".to_owned(),
-            why: "reasons".to_owned(),
             affects: vec!["envelope".to_owned()],
         }];
         let mut errs = Vec::new();
         let at = |m: String| format!("probe: {m}");
         validate_deviations(&e, &mut errs, &at);
-        assert_eq!(errs.len(), 1, "{errs:?}");
-        assert!(errs[0].contains("empty `what`"), "{}", errs[0]);
+        assert_eq!(errs.len(), 2, "{errs:?}");
+        assert!(errs[0].contains("empty `title`"), "{}", errs[0]);
+        assert!(errs[1].contains("empty `what`"), "{}", errs[1]);
 
+        e.spec.deviations[0].title = "The transform".to_owned();
         e.spec.deviations[0].what = "the transform runs server-side".to_owned();
         let mut errs = Vec::new();
         validate_deviations(&e, &mut errs, &at);
@@ -1867,7 +1866,7 @@ mod tests {
         // With the promised disclosure in place, the same shape passes.
         e.spec.deviations = vec![Deviation {
             what: "runs a JobManager control-plane container on top of the envelope".to_owned(),
-            why: "cannot run a standalone job without one".to_owned(),
+            title: "One more process".to_owned(),
             affects: vec!["envelope".to_owned()],
         }];
         let mut errs = Vec::new();

@@ -57,15 +57,11 @@ ORDER BY (sensor, batch_ts, batch_id, event_seq)
 -- setting is identical for every arm, so the choice shows up as a difference
 -- between arms rather than as a difference between targets.
 --
--- Today exactly one arm takes it up. `etl-clickhouse`'s writer sets
--- `insert_deduplication_token` on every sealed batch, so the Spate arm hands
--- ClickHouse a cheap token and the server skips hashing the block; every other
--- arm's inserts are deduplicated by block content hash, which is real per-insert
--- server-side work across a hundred and fifty million rows. Any framework could
--- send them and none of the others does, which makes this a difference in what
--- the arms ask of the target rather than a difference in the target — but it is
--- a real asymmetry, it favours the arm run by the vendor, and it is declared as
--- a deviation on that entrant rather than left in a SQL comment.
+-- Two arms send a token on each insert: Spate and Kafka Connect. ClickHouse
+-- does not hash the contents of an insert that has a token. For the other arms
+-- it hashes the contents, and this is more work for each insert. Any framework
+-- could send a token. The difference helps the arm that the benchmark's author
+-- wrote, so the site shows it with that arm's results.
 --
 -- It is not visible in `entrants/spate/`: the setting is applied by the
 -- framework under test, not by the arm's own source. A review that grepped the

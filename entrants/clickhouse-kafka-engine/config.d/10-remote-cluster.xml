@@ -11,7 +11,7 @@
      container would leave both files agreeing with each other while the arm
      forwarded into nowhere.
 
-     The interserver link sends native columnar blocks over TCP, lz4-compressed:
+     The link sends native columnar blocks over the native TCP protocol, lz4-compressed:
      the replica's `compression` attribute defaults to true and is left there —
      it is what any user of this topology would run.
 
